@@ -55,7 +55,10 @@ async function comparable(response: Response) {
     const expiry = cookie.attributes.find(value => value.startsWith('Expires='));
     const age = cookie.attributes.find(value => value.startsWith('Max-Age='));
     if (age) assert.ok(Math.abs(Date.parse(expiry!.slice(8)) - (now + Number(age.slice(8)) * 1000)) < 2500, name);
-    cookie.attributes = cookie.attributes.filter(value => !value.startsWith('Expires=') || name === 'hskkit_oauth_switch');
+    // Live expiry timestamps may straddle a second between the two requests.
+    // Their Max-Age and actual lifetime are checked above; retain exact expiry
+    // comparison only for deletion cookies, which have no Max-Age.
+    cookie.attributes = cookie.attributes.filter(value => !value.startsWith('Expires=') || (name === 'hskkit_oauth_switch' && !age));
     if (['hskkit_oauth_state', 'hskkit_oauth_verifier', 'hskkit_ref_device'].includes(name)) cookie.value = '<fresh random value>';
   }
   return { location: url.href, cookies: [...cookies] };
