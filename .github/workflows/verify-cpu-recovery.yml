@@ -24,6 +24,8 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - name: Fetch exact production baseline
+        run: git fetch --no-tags --depth=1 origin b280a5842a6f7f08f964a1d902a81e1306eace90
       - name: Preserve production renderers, styles, fonts and learning interactions
         run: node scripts/check-cpu-recovery-preservation.cjs
       - name: Verify progress equivalence, concurrency, caches and identity boundaries

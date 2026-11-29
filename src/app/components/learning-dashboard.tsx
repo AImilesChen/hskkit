@@ -1066,4 +1066,3 @@ function MistakesWorkspace({ mistakes, mastery, scope }: { mistakes: Mistake[]; 
 function Mastery({ values, scope }: { values: Record<Dimension, number>; scope: Data["scope"] }) {
   return <section className="summary"><h2>Mastery</h2><p className="text-sm font-semibold">Mastered after successful review</p><p>Reading {values.reading} · Audio {values.audio} · Context audio {values.context_audio}</p><p>{scope === "account" ? "Saved to your private account learning record and available across synced devices." : "Saved for this guest browser; sign in to merge it explicitly into your account."}</p></section>;
 }
-

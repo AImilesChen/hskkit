@@ -7,7 +7,7 @@ export const anonymousLoginQueries = ["", ...["L2FjY291bnQ", "L3RvZGF5", "L3N0YX
 /** Ordinary anonymous documents only; login state, RSC, actions and preview retain Next. */
 export async function publicDocumentResponse(request: Request, assets: Assets | undefined, build: string): Promise<Response | undefined> {
   if (!assets || request.method !== "GET" || request.headers.get("cookie") || request.headers.get("authorization")) return;
-  if (["rsc", "next-action", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "x-prerender-revalidate", "range"]
+  if (["rsc", "next-action", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "x-prerender-revalidate", "x-nextjs-data", "range", "if-none-match", "if-modified-since"]
     .some(header => request.headers.has(header))) return;
   const url = new URL(request.url);
   const loginIndex = url.pathname === "/login" ? anonymousLoginQueries.indexOf(url.search) : -1;
