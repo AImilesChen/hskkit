@@ -1,10 +1,16 @@
 import type { IncrementalCache } from '@opennextjs/aws/types/overrides.js';
 import policy from './public-word-asset-policy.json' with { type: 'json' };
 import characterSlugs from '../dictionary/character-prebuild-slugs.json' with { type: 'json' };
+import studyPages from './public-study-page-policy.json' with { type: 'json' };
 
 const aliases = new Set(policy.aliases);
 const ranges: Record<string, number[][]> = policy.ranges;
 const characters = new Set(characterSlugs);
+const studies = new Set(studyPages);
+export function publicStudyAssetKey(key: string, cacheType = 'cache'): boolean {
+  const route = key === '/index' || key === 'index' ? '/' : key.startsWith('/') ? key : `/${key}`;
+  return cacheType === 'cache' && studies.has(route);
+}
 
 export function publicCharacterAssetKey(key: string, cacheType = 'cache'): boolean {
   if (cacheType !== 'cache') return false;
@@ -14,7 +20,7 @@ export function publicCharacterAssetKey(key: string, cacheType = 'cache'): boole
 }
 
 const publicAssetKey = (key: string, cacheType = 'cache') =>
-  publicWordAssetKey(key, cacheType) || publicCharacterAssetKey(key, cacheType);
+  publicWordAssetKey(key, cacheType) || publicCharacterAssetKey(key, cacheType) || publicStudyAssetKey(key, cacheType);
 
 // The compact policy is generated from exactly the same slugs as Next's SSG.
 // Do not import the catalog or its runtime indexes into the lightweight worker.

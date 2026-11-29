@@ -62,3 +62,14 @@ if (!googleStartSource.includes(googleStartMarker)) {
   const shortcut = `if (url.pathname === "/api/v1/auth/google/start") {\n                const googleStart = await anonymousGoogleStartResponse(request, env);\n                if (googleStart) return googleStart;\n            }\n            `;
   await writeFile(workerPath, prelude + googleStartSource.replace(anchor, shortcut + anchor));
 }
+
+const documentMarker = "/* hskkit-built-public-documents */";
+const documentSource = await readFile(workerPath, "utf8");
+if (!documentSource.includes(documentMarker)) {
+  const anchor = 'const { handler } = await import("./server-functions/default/handler.mjs");';
+  if (!documentSource.includes(anchor)) throw new Error("Missing public document insertion point");
+  const build = (await readFile(new URL("../.next/BUILD_ID", import.meta.url), "utf8")).trim();
+  const prelude = `${documentMarker}\nimport { publicDocumentResponse } from "../src/lib/runtime/public-document-assets.ts";\n`;
+  const shortcut = `const documentResponse = await publicDocumentResponse(request, env.ASSETS, ${JSON.stringify(build)});\n            if (documentResponse) return documentResponse;\n            `;
+  await writeFile(workerPath, prelude + documentSource.replace(anchor, shortcut + anchor));
+}

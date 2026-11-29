@@ -41,7 +41,8 @@ function parseLevel(value: string) {
   return Number.isInteger(level) && level >= 1 && level <= 9 ? level : null;
 }
 
-export const revalidate = 86_400;
+// The published catalog and guides change only with a new deployment.
+export const revalidate = false;
 
 export function generateStaticParams() {
   return levelOptions.map((option) => ({ level: String(option.level) }));

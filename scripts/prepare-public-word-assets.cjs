@@ -10,6 +10,7 @@ const MAX_ASSET_FILES = 90000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_WORD_BYTES = 6 * 1024 * 1024 * 1024;
 const MAX_CHARACTER_BYTES = 1024 * 1024 * 1024;
+const MAX_STUDY_BYTES = 32 * 1024 * 1024;
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 function filesUnder(root) {
   const files = [];
@@ -28,6 +29,8 @@ function prepare(root, { verify = false } = {}) {
   assert.ok(slugs.length > 0 && slugs.length <= 15000);
   assert.equal(new Set(slugs).size, slugs.length, 'Duplicate public word');
   const characters = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/dictionary/character-prebuild-slugs.json'), 'utf8'));
+  const studyPages = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/runtime/public-study-page-policy.json'), 'utf8'));
+  assert.deepEqual(studyPages, ['/', ...Array.from({length:7}, (_,i)=>`/vocabulary/${i+1}`)]);
   assert.ok(characters.length > 0 && characters.length <= 4000);
   assert.equal(new Set(characters).size, characters.length, 'Duplicate public character');
   const proof = path.join(root, '.next/cache/public-word-prerender.json');
@@ -38,6 +41,7 @@ function prepare(root, { verify = false } = {}) {
   const cache = path.join(root, '.open-next/cache', build);
   let totalBytes = 0;
   let characterBytes = 0;
+  let studyBytes = 0;
   const digest = crypto.createHash('sha256');
   const entries = [];
   for (const slug of slugs) {
@@ -45,10 +49,10 @@ function prepare(root, { verify = false } = {}) {
   }
   for (const hanzi of characters) assert.match(hanzi, /^[\u3400-\u9fff]$/);
   const routes = [...slugs.flatMap(slug => [`/word/${slug}`, `/word/${slug}/practice`]),
-    ...characters.map(hanzi => `/character/${hanzi}`)];
+    ...characters.map(hanzi => `/character/${hanzi}`), ...studyPages];
   for (const route of routes) {
       assert.equal(manifest.routes[route]?.initialRevalidateSeconds, false, `Public page is missing or not immutable: ${route}`);
-      const relative = `${route.slice(1)}.cache`;
+      const relative = route === '/' ? 'index.cache' : `${route.slice(1)}.cache`;
       const source = path.join(cache, relative);
       const bytes = fs.readFileSync(source);
       assert.ok(bytes.length > 0 && bytes.length <= MAX_FILE_BYTES, `Invalid asset size: ${route}`);
@@ -56,10 +60,12 @@ function prepare(root, { verify = false } = {}) {
       assert.equal(value.type, 'app', `Unexpected cache type: ${route}`);
       assert.ok(typeof value.html === 'string' && value.html.includes('HSKKit'), `Missing HTML: ${route}`);
       assert.ok(typeof value.rsc === 'string' && value.rsc.length > 0, `Missing Flight data: ${route}`);
-      if (route.startsWith('/character/')) characterBytes += bytes.length;
+      if (studyPages.includes(route)) studyBytes += bytes.length;
+      else if (route.startsWith('/character/')) characterBytes += bytes.length;
       else totalBytes += bytes.length;
       assert.ok(totalBytes <= MAX_WORD_BYTES, 'Public word asset byte budget exceeded');
       assert.ok(characterBytes <= MAX_CHARACTER_BYTES, 'Public character asset byte budget exceeded');
+      assert.ok(studyBytes <= MAX_STUDY_BYTES, 'Public study page asset byte budget exceeded');
       const target = path.join(assets, CACHE_DIR, build, relative);
       const hash = sha(bytes);
       entries.push({ route, bytes: bytes.length, sha256: hash });
@@ -77,10 +83,16 @@ function prepare(root, { verify = false } = {}) {
   assert.ok(totalFiles <= MAX_ASSET_FILES, `Static asset file budget exceeded: ${totalFiles}`);
   const report = { schemaVersion: 1, build, publicWords: slugs.length, wordAssets: slugs.length * 2,
     wordBytes: totalBytes, publicCharacters: characters.length, characterAssets: characters.length,
-    characterBytes, totalPublicAssets: entries.length, totalAssetFiles: totalFiles, manifestSha256: digest.digest('hex'),
+    characterBytes, publicStudyPages: studyPages.length, studyBytes, plannedStudyR2Bytes: 0,
+    totalPublicAssets: entries.length, totalAssetFiles: totalFiles, manifestSha256: digest.digest('hex'),
     plannedWordR2Objects: 0, plannedWordR2Bytes: 0, plannedCharacterR2Objects: 0, plannedCharacterR2Bytes: 0, verified: true };
   fs.writeFileSync(path.join(root, '.open-next/public-word-assets.json'), JSON.stringify(report, null, 2));
   return report;
 }
 module.exports = { prepare, filesUnder, MAX_ASSET_FILES, MAX_WORD_BYTES, MAX_CHARACTER_BYTES };
-if (require.main === module) console.log(JSON.stringify(prepare(path.resolve(__dirname, '..'), { verify: process.argv.includes('--verify') })));
+if (require.main === module) {
+  const root=path.resolve(__dirname, '..'), verify=process.argv.includes('--verify');
+  console.log(JSON.stringify(prepare(root,{verify})));
+  require('./prepare-anonymous-login-assets.cjs').prepareLogin(root,{verify})
+    .then(report=>console.log(JSON.stringify(report))).catch(error=>{console.error(error);process.exitCode=1;});
+}

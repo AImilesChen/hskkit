@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { IncrementalCache } from '@opennextjs/aws/types/overrides.js';
-import { publicWordAssetKey, publicCharacterAssetKey, publicWordCache } from '../src/lib/runtime/public-word-cache.ts';
+import { publicWordAssetKey, publicCharacterAssetKey, publicStudyAssetKey, publicWordCache } from '../src/lib/runtime/public-word-cache.ts';
 import characters from '../src/lib/dictionary/character-prebuild-slugs.json' with { type: 'json' };
 import characterIndex from '../src/lib/dictionary/character-index.json' with { type: 'json' };
 import slugs from '../src/lib/dictionary/word-prebuild-slugs.json' with { type: 'json' };
@@ -52,6 +52,25 @@ test('immutable asset hits carry their revalidation policy without expanded rout
   const hit = await publicWordCache(assets, unused).get('/word/xue-xi');
   assert.equal(hit?.value?.revalidate, false);
   assert.equal(hit?.value?.type === 'app' && hit.value.html, 'same HTML');
+});
+
+test('only the exact built public study pages use immutable assets; mutable/private pages retain their cache', async () => {
+  const calls: string[] = [];
+  const assets = {name:'assets', async get(key: string) { calls.push(key); return {value:{type:'app',html:'original HTML',rsc:'original Flight'}}; }} as IncrementalCache;
+  const fallback = {name:'fallback', async get() { calls.push('R2'); return null; }, async set(){ calls.push('R2 write'); }, async delete(){calls.push('R2 delete');}} as IncrementalCache;
+  const cache = publicWordCache(assets, fallback);
+  for(const route of ['/index', ...Array.from({length:7},(_,i)=>`/vocabulary/${i+1}`)]) {
+    assert.equal(publicStudyAssetKey(route), true);
+    assert.equal((await cache.get(route))?.value?.revalidate, false);
+    await cache.set(route,{type:'app',html:'original HTML',rsc:'original Flight'});
+    await cache.delete(route);
+  }
+  assert.equal(calls.length, 8);
+  assert.ok(!calls.includes('R2'));
+  for(const route of ['/vocabulary/8','/vocabulary/01','/vocabulary/6?mode=flashcards', '/blog/post', '/login', '/today','/api/v1/learning']) {
+    assert.equal(publicStudyAssetKey(route),false,route);
+  }
+  assert.equal(publicStudyAssetKey('/vocabulary/6','fetch'),false);
 });
 
 test('every published character has a small exact allowlist; encoded/private/unknown keys retain fallback', () => {

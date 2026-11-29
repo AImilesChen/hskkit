@@ -16,6 +16,7 @@ import { TodayTaskPreview, TodaySessionSummary } from "./today-learning-content"
 import { todayStageCopy, todayWorkspaceStages, todayWorkspaceWordLabel, todayTaskPreview, todaySessionRecap, todayRecapHidden, type WorkspacePracticeInfo } from "../../lib/learning/today-workspace";
 import LearningLoopNav, { type LearningLoopLabel } from "./learning-loop-nav";
 import { LearningLoadError, loadLearningData, type LearningLoadErrorCode } from "../../lib/learning/client-load";
+import { runSingleFlight } from "../../lib/learning/single-flight";
 import { PlaybackRequestError, PlaybackVerificationCoordinator, playbackErrorCode, playbackVerificationMessage, type PlaybackVerificationState } from "../../lib/learning/verified-playback";
 import { activeReviewCardId, activeTodayReviewCardId, buildIntentReviewQueue, filterReviewCards, recommendReviewCount, reviewAnswerIsCorrect, reviewCardIdsForScope, reviewComposition, reviewEntryIntent, reviewGradeOptions, type ReviewEntryIntent, type ReviewGrade, type ReviewLevelControl, type ReviewLevelScope } from "../../lib/learning/review-session";
 import { completionProofNeedsSync, parseTodayCompletionProof, recommendTodayMinutes, recommendTodayNewWordCount, resolveTodayCelebration, todayCompletionProofKey, todaySummaryStats, todayJourneyProgress, TODAY_BUDGET_OPTIONS, TODAY_FOCUS_OPTIONS, TODAY_NEW_WORD_OPTIONS, type TodayBudgetMinutes, type TodayCelebration, type TodayCompletedKind, type TodayFocus, type TodayNewWordCount } from "../../lib/learning/today-plan";
@@ -117,7 +118,11 @@ export default function LearningDashboard({ mode, practiceInfo = [] }: { mode: "
   const [reviewPlaybackState, setReviewPlaybackState] = useState<PlaybackVerificationState>("idle");
   const [reviewPlaybackEndedKey, setReviewPlaybackEndedKey] = useState<string | null>(null);
 
-  async function load(manualRetry = false) {
+  const loadInFlight = useRef<Promise<void> | null>(null);
+  function load(manualRetry = false) {
+    return runSingleFlight(loadInFlight, () => performLoad(manualRetry));
+  }
+  async function performLoad(manualRetry: boolean) {
     setError("");
     setLoadFailure("");
     setRetryingLoad(manualRetry);
@@ -1061,3 +1066,4 @@ function MistakesWorkspace({ mistakes, mastery, scope }: { mistakes: Mistake[]; 
 function Mastery({ values, scope }: { values: Record<Dimension, number>; scope: Data["scope"] }) {
   return <section className="summary"><h2>Mastery</h2><p className="text-sm font-semibold">Mastered after successful review</p><p>Reading {values.reading} · Audio {values.audio} · Context audio {values.context_audio}</p><p>{scope === "account" ? "Saved to your private account learning record and available across synced devices." : "Saved for this guest browser; sign in to merge it explicitly into your account."}</p></section>;
 }
+

@@ -10,7 +10,8 @@ const common={compatibilityDate:'2026-05-24',compatibilityFlags:['nodejs_compat'
 const checkStarted=Date.now();
 const wordRoutes=['/word/hsk2025.word.l1.0102.v1','/word/hsk2025.word.l1.0102.v1/practice','/word/hsk2025.word.l4.1763.v1','/word/hsk2025.word.l6.3727.v1','/word/hsk2025.word.l7.09094.v1/practice','/word/xue-xi'];
 const characterRoutes=['/character/学','/character/半','/character/爱','/character/餐'];
-const assetRoutes=[...wordRoutes,...characterRoutes];
+const studyRoutes=Array.from({length:7},(_,i)=>`/vocabulary/${i+1}`);
+const assetRoutes=[...wordRoutes,...characterRoutes,...studyRoutes];
 const progress=message=>console.log(`cache-check (${Math.round((Date.now()-checkStarted)/1000)}s): ${message}`);
 async function bounded(label,promise,ms=30000){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(`Local verification timed out: ${label}`)),ms);})]);}finally{clearTimeout(timer);}}
 const workerAddresses=new WeakMap();
@@ -45,16 +46,29 @@ async function discard(response){if(response.body)await bounded('drain response 
  assert.ok(src.includes(contextAnchor));
  const requestAnchor='async fetch(request, env, ctx) {';
  assert.ok(src.includes(requestAnchor));
- const observedSource=src.replace(requestAnchor,requestAnchor+' console.error("local-probe: request received",new URL(request.url).pathname,Boolean(request.headers.get("cookie")));').replace(importAnchor,'console.error("local-probe: Next import starting"); '+importAnchor+' console.error("local-probe: Next import ready");').replace(contextAnchor,
-  'if (/^\\/(word|character)\\//.test(new URL(request.url).pathname)) { const deny = () => { throw Error("Public immutable request touched R2"); }; env = { ...env, NEXT_INC_CACHE_R2_BUCKET: { get: deny, put: deny, head: deny, delete: deny, list: deny } }; } '+contextAnchor);
- const probe=path.join(root,'worker.cache-probe.js');fs.writeFileSync(probe,observedSource.replace('return reqOrResp;','reqOrResp.headers.set("x-local-next-dispatched","0"); return reqOrResp;').replace('if (anonymousResponse) return anonymousResponse;','if (anonymousResponse) { anonymousResponse.headers.set("x-local-next-dispatched","0"); return anonymousResponse; }').replace('if (missingWord) return missingWord;', 'if (missingWord) { missingWord.headers.set("x-local-next-dispatched","0"); return missingWord; }').replace('return handler(reqOrResp, env, ctx, request.signal);','console.error("local-probe: Next handler starting"); const result=await handler(reqOrResp, env, ctx, request.signal); console.error("local-probe: Next handler ready"); result.headers.set("x-local-next-dispatched","1"); return result;'));
+ const isrProbe=`
+ if (new URL(request.url).pathname === '/_local_isr_count') return Response.json({count:Number(await env.NEXT_INC_CACHE_R2_BUCKET.get('__local_isr_count').then(x=>x?.text())||0)});
+ if (request.headers.get('x-isr') === '1' && new URL(request.url).pathname === '/levels') {
+   const count=Number(await env.NEXT_INC_CACHE_R2_BUCKET.get('__local_isr_count').then(x=>x?.text())||0);
+   await env.NEXT_INC_CACHE_R2_BUCKET.put('__local_isr_count',String(count+1));
+   return new Response(null,{status:200,headers:{'x-nextjs-cache':'REVALIDATED'}});
+ }
+ if (new URL(request.url).pathname === '/levels') {
+   const original=env.NEXT_INC_CACHE_R2_BUCKET;
+   env={...env,NEXT_INC_CACHE_R2_BUCKET:new Proxy(original,{get(target,key){if(key==='get')return async(...args)=>{const item=await target.get(...args);return item?{json:()=>item.json(),uploaded:new Date(0)}:null;};const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}})};
+ }
+ `;
+ const observedSource=src.replace(requestAnchor,requestAnchor+isrProbe+' console.error("local-probe: request received",new URL(request.url).pathname,Boolean(request.headers.get("cookie")));').replace(importAnchor,'console.error("local-probe: Next import starting"); '+importAnchor+' console.error("local-probe: Next import ready");').replace(contextAnchor,
+  'if (/^\\/(word|character|vocabulary)\\//.test(new URL(request.url).pathname)) { const deny = () => { throw Error("Public immutable request touched R2"); }; env = { ...env, NEXT_INC_CACHE_R2_BUCKET: { get: deny, put: deny, head: deny, delete: deny, list: deny } }; } '+contextAnchor);
+ const probe=path.join(root,'worker.cache-probe.js');fs.writeFileSync(probe,observedSource.replace('return reqOrResp;','reqOrResp.headers.set("x-local-next-dispatched","0"); return reqOrResp;').replace('if (documentResponse) return documentResponse;', 'if (documentResponse) { documentResponse.headers.set("x-local-next-dispatched","0"); return documentResponse; }').replace('if (anonymousResponse) return anonymousResponse;','if (anonymousResponse) { anonymousResponse.headers.set("x-local-next-dispatched","0"); return anonymousResponse; }').replace('if (missingWord) return missingWord;', 'if (missingWord) { missingWord.headers.set("x-local-next-dispatched","0"); return missingWord; }').replace('return handler(reqOrResp, env, ctx, request.signal);','console.error("local-probe: Next handler starting"); const result=await handler(reqOrResp, env, ctx, request.signal); console.error("local-probe: Next handler ready"); result.headers.set("x-local-next-dispatched","1"); return result;'));
  // Full coverage, byte integrity and the asset limit are checked separately by
  // prepare-public-word-assets --verify. The runtime probe needs only the exact
  // selected built entries, avoiding a second hash of the entire media library.
  const probeAssets=path.join(T,'assets'),fixtureBuild=fs.readFileSync(path.join(S,'.next/BUILD_ID'),'utf8').trim();
  for(const route of assetRoutes){const relative=`cdn-cgi/_next_cache/${fixtureBuild}${route}.cache`,target=path.join(probeAssets,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,'assets',relative),target);}
+ for(const relative of [`cdn-cgi/_next_cache/${fixtureBuild}/index.cache`,...Array.from({length:5},(_,i)=>`cdn-cgi/_hskkit_login/${fixtureBuild}/${i}.json`)]) { const target=path.join(probeAssets,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,'assets',relative),target); }
  for(const relative of ['formal-media/course-chinese-1-b-v1/index.coursedoc','formal-media/course-chinese-2-b-v1/index.coursedoc','formal-media/course-chinese-2-c-v1/paper-data.json']){const file=path.join(probeAssets,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'LOCAL PRIVATE GUARD FIXTURE');}
- const localConfig=path.join(T,'wrangler.json');fs.writeFileSync(localConfig,JSON.stringify({name:'hskkit-local-cache-check',main:probe,minify:true,compatibility_date:'2026-05-24',compatibility_flags:common.compatibilityFlags,assets:{directory:probeAssets,binding:'ASSETS',run_worker_first:['/formal-media/*']},vars:{NEXT_INC_CACHE_R2_PREFIX:'system/opennext-cache'},r2_buckets:[{binding:'NEXT_INC_CACHE_R2_BUCKET',bucket_name:'hskkit-page-cache'}]}));
+ const localConfig=path.join(T,'wrangler.json');fs.writeFileSync(localConfig,JSON.stringify({name:'hskkit-local-cache-check',main:probe,minify:true,compatibility_date:'2026-05-24',compatibility_flags:common.compatibilityFlags,assets:{directory:probeAssets,binding:'ASSETS',run_worker_first:['/formal-media/*']},services:[{binding:'WORKER_SELF_REFERENCE',service:'hskkit-local-cache-check'}],durable_objects:{bindings:[{name:'NEXT_CACHE_DO_QUEUE',class_name:'DOQueueHandler'}]},migrations:[{tag:'local-v1',new_sqlite_classes:['DOQueueHandler']}],vars:{NEXT_INC_CACHE_R2_PREFIX:'system/opennext-cache'},r2_buckets:[{binding:'NEXT_INC_CACHE_R2_BUCKET',bucket_name:'hskkit-page-cache'}]}));
  const out=spawnSync(process.execPath,[path.join(S,'node_modules/wrangler/bin/wrangler.js'),'deploy',probe,'--config',localConfig,'--dry-run','--outdir',path.join(T,'bundle')],{cwd:S,encoding:'utf8',env:process.env,timeout:120000});assert.equal(out.status,0,((out.stdout||'')+(out.stderr||'')).slice(-4000));
  const measured=/Total Upload:\s*([\d.]+)\s*KiB/.exec(out.stdout||'');
  assert.ok(measured,'Wrangler did not report uncompressed bundle size');
@@ -73,7 +87,19 @@ async function discard(response){if(response.body)await bounded('drain response 
  const worker=await unstable_startWorker({...common,name:'hskkit-local-cache-check',config:localConfig,entrypoint:path.join(T,'bundle/worker.cache-probe.js'),build:{bundle:false},assets:probeAssets});
  const checks=[];
  try{
+  for(const [index,query] of ['',...['L2FjY291bnQ','L3RvZGF5','L3N0YXJ0','L3Jldmlldw'].map(v=>`?returnTo=v1.${v}`)].entries()) {
+   const snapshot=JSON.parse(fs.readFileSync(path.join(root,`assets/cdn-cgi/_hskkit_login/${fixtureBuild}/${index}.json`),'utf8'));
+   const r=await checkedFetch(worker,'http://localhost/login'+query);
+   assert.equal(r.status,200);assert.equal(r.headers.get('x-local-next-dispatched'),'0');
+   assert.equal(await r.text(),snapshot.html);assert.match(r.headers.get('cache-control'),/private.*no-store/);
+   checks.push({route:'/login'+query,status:200,nextServerDispatch:0,exactBuiltBytes:true});
+  }
+  const home=await checkedFetch(worker,'http://localhost/');assert.equal(home.status,200);assert.equal(home.headers.get('x-local-next-dispatched'),'0');
+  assert.equal(await home.text(),JSON.parse(fs.readFileSync(path.join(cacheRoot,build,'index.cache'),'utf8')).html);
+  checks.push({route:'/',status:200,nextServerDispatch:0,exactBuiltBytes:true});
   for(const file of files){const route='/'+file.slice(0,-6);progress(route);const r=await checkedFetch(worker,'http://localhost'+route),body=await bounded('read '+route,r.text());assert.equal(r.status,200,route);assert.equal(r.headers.get('x-local-next-dispatched'),'0',route);assert.ok(body.includes('HSKKit'));checks.push({route,status:200,nextServerDispatch:0});}
+  // This is intentionally stale and uses the production queue, not a no-op.
+  const stale=await checkedFetch(worker,'http://localhost/levels');assert.equal(stale.status,200);assert.equal(stale.headers.get('x-opennext-cache'),'STALE');await discard(stale);
   for(const route of assetRoutes){
    const cache=JSON.parse(fs.readFileSync(path.join(cacheRoot,build,route.slice(1)+'.cache'),'utf8'));
    for(const flight of [false,true]){
@@ -111,6 +137,9 @@ async function discard(response){if(response.body)await bounded('drain response 
   // the early body-rejecting POST, which can leave the local emulator draining.
   const cookie=await checkedFetch(worker,'http://localhost/api/v1/account',{headers:{cookie:'consent=fixture'}});assert.equal(cookie.status,200);assert.equal(cookie.headers.get('x-local-next-dispatched'),'1');await discard(cookie);
   const reward=await checkedFetch(worker,'http://localhost/api/v1/account/learning-rewards',{method:'POST',body:'invalid-json'});assert.equal(reward.status,401);assert.equal(reward.headers.get('x-local-next-dispatched'),'0');await discard(reward);
+  const queued=await checkedFetch(worker,'http://localhost/_local_isr_count');
+  assert.equal((await queued.json()).count,1,'Stale ISR must schedule exactly one deduplicated refresh');
+  checks.push({route:'/levels',staleCache:true,status:200,deduplicatedRevalidations:1});
  }finally{await worker.dispose();}
  console.log(JSON.stringify({environment:'local workerd',checks,queryChecks:2,flightResponse:true,statelessAccountChecks:5,productionProbeHeaders:false}));
 })().catch(error=>{console.error(error);process.exitCode=1});

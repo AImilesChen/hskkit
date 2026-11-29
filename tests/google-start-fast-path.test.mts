@@ -127,6 +127,7 @@ test('the real build patch bypasses Next initialization after middleware and pre
   const template = await readFile(root+'node_modules/@opennextjs/cloudflare/dist/cli/templates/worker.js', 'utf8');
   await writeFile(path.join(openNext, 'worker.js'), template);
   await writeFile(path.join(fixture, '.next/server/app/_not-found.html'), '<!doctype html><title>Study item not found</title>');
+  await writeFile(path.join(fixture, '.next/BUILD_ID'), 'TestBuild0123456789ab');
   await writeFile(path.join(openNext, 'server-functions/default/handler.mjs'), 'getMiddlewareManifest(){return this.minimalMode?null:require(this.middlewareManifestPath)}');
   const patch = path.join(fixture, 'scripts/patch-open-next-email.mjs');
   await copyFile(root+'scripts/patch-open-next-email.mjs', patch);

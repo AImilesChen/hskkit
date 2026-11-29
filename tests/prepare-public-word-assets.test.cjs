@@ -15,6 +15,16 @@ function fixture(t) {
   fs.writeFileSync(path.join(root, 'src/lib/dictionary/word-prebuild-slugs.json'), JSON.stringify([slug]));
   fs.writeFileSync(path.join(root, 'src/lib/dictionary/character-prebuild-slugs.json'), '["学"]');
   const routes = {};
+  const studyPages = ['/', ...Array.from({length:7}, (_,i)=>`/vocabulary/${i+1}`)];
+  fs.mkdirSync(path.join(root, 'src/lib/runtime'), {recursive:true});
+  fs.writeFileSync(path.join(root, 'src/lib/runtime/public-study-page-policy.json'), JSON.stringify(studyPages));
+  for(const route of studyPages) {
+    routes[route] = {initialRevalidateSeconds:false};
+    const relative = route === '/' ? 'index' : route.slice(1);
+    const file = path.join(root, `.open-next/cache/${build}/${relative}.cache`);
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    fs.writeFileSync(file, JSON.stringify({type:'app', html:'<html>HSKKit original study page</html>', rsc:'original study Flight'}));
+  }
   routes['/character/学'] = { initialRevalidateSeconds: false };
   fs.mkdirSync(path.join(root, `.open-next/cache/${build}/character`), { recursive: true });
   fs.writeFileSync(path.join(root, `.open-next/cache/${build}/character/学.cache`),
@@ -31,7 +41,8 @@ test('packages exact HTML/Flight bytes for both routes with zero planned R2 grow
   const { root, build, slug } = fixture(t);
   const report = prepare(root);
   assert.equal(report.wordAssets, 2); assert.equal(report.plannedWordR2Bytes, 0);
-  assert.equal(report.characterAssets, 1); assert.equal(report.totalPublicAssets, 3);
+  assert.equal(report.characterAssets, 1); assert.equal(report.totalPublicAssets, 11);
+  assert.equal(report.publicStudyPages, 8); assert.equal(report.plannedStudyR2Bytes, 0);
   assert.equal(report.plannedCharacterR2Bytes, 0);
   assert.deepEqual(fs.readFileSync(path.join(root, `.open-next/assets/cdn-cgi/_next_cache/${build}/character/学.cache`)),
     fs.readFileSync(path.join(root, `.open-next/cache/${build}/character/学.cache`)));

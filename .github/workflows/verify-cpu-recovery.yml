@@ -1,0 +1,67 @@
+name: Verify CPU recovery without deployment
+on:
+  push:
+    branches: [verify/cpu-recovery-20261129]
+permissions:
+  contents: read
+concurrency:
+  group: hskkit-cpu-recovery-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      NODE_OPTIONS: --max-old-space-size=6144
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Preserve production renderers, styles, fonts and learning interactions
+        run: node scripts/check-cpu-recovery-preservation.cjs
+      - name: Verify progress equivalence, concurrency, caches and identity boundaries
+        run: >-
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test
+          tests/learning-progress-index.test.mts tests/learning-single-flight.test.mts
+          tests/public-document-assets.test.mts tests/public-word-assets.test.mts
+          tests/prepare-public-word-assets.test.cjs tests/compact-public-word-manifest.test.cjs
+          tests/dictionary-p2-learning-loop.test.mts tests/topics-p1.test.mts
+          tests/today-load-recovery-navigation.test.mts tests/today-legacy-word-completion.test.mts
+          tests/account-authentication.test.mts tests/google-sign-in-flow.test.mts
+          tests/sign-in-dialog.test.mts tests/anonymous-account-fast-path.test.mts
+          tests/google-start-fast-path.test.mts tests/account-sync.test.mts
+          tests/hsk1-vocabulary-landing.test.mts tests/hsk2-vocabulary-landing.test.mts
+          tests/hsk3-vocabulary-landing.test.mts tests/hsk4-vocabulary-landing.test.mts
+          tests/hsk5-vocabulary-landing.test.mts tests/hsk6-vocabulary-landing.test.mts
+          tests/hsk789-vocabulary-landing.test.mts
+      - name: Compare existing legacy review assertions against unchanged production
+        run: node scripts/check-cpu-existing-baseline.cjs
+      - run: node node_modules/typescript/bin/tsc --noEmit --incremental false
+      - name: Build complete production Worker without credentials or deployment
+        run: |
+          npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+          node scripts/patch-open-next-email.mjs
+          node scripts/prepare-public-word-assets.cjs
+      - name: Exercise immutable HTML and RSC, private guards and expired ISR cache in workerd
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          node scripts/run-cache-gate.cjs | tee .open-next/cpu-recovery-runtime.log
+          node scripts/prepare-public-word-assets.cjs --verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cpu-recovery-verification
+          path: |
+            .open-next/cpu-recovery-runtime.log
+            .open-next/public-word-assets.json
+            .open-next/anonymous-login-assets.json
+            .open-next/worker-size-check.json
+          retention-days: 3

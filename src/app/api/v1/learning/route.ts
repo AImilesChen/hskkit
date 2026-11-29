@@ -46,14 +46,16 @@ import { checkReviewAnswer, reviewSnapshotFromStep7Exercise } from "../../../../
 import { reviewLevelControl } from "../../../../lib/learning/review-session";
 import { resolvedReviewSnapshotForAttempt, trustedReviewAudioExerciseForAttempt } from "../../../../lib/learning/review-content-resolver";
 import { getDictionaryLearningContext, getDictionaryWordsByIds } from "../../../../lib/dictionary/p2-server";
-import { dictionaryWordProgress, resolveDictionaryPractice } from "../../../../lib/dictionary/p2-learning";
+import { resolveDictionaryPractice } from "../../../../lib/dictionary/p2-learning";
+import { learningProgressIndex } from "../../../../lib/learning/progress-index";
 import { learningTopics } from "../../../../lib/topics/catalog";
 import { getTrustedTopicPracticeQuestions, getVerifiedTopicForMutation } from "../../../../lib/topics/server";
 import { answerTopicPracticeQuestion } from "../../../../lib/topics/practice";
-import { recordTopicVisit, topicWordProgressFromState } from "../../../../lib/topics/progress";
+import { recordTopicVisit } from "../../../../lib/topics/progress";
 import { publishedAudioDurationBySrc } from "../../../../lib/audio/assets";
 
 const COOKIE = GUEST_COOKIE;
+const topicAssetIds = [...new Set(learningTopics.flatMap((topic) => topic.wordAssetIds))];
 const queueBindingFor = (ownerId: string) => createHash("sha256").update(`hskkit-learning-queue:${ownerId}`).digest("base64url").slice(0, 24);
 async function owner() {
   const identity = await requestIdentity();
@@ -114,9 +116,10 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
   const availableReviewCardIds = new Set(projectLearningCheckpoint(state, capabilities, new Date(now)).cards.map((card) => card.id));
   const built = buildDailySession(state, { ownerId, localDay, ruleVersion: "today-v10", now, dailyContent: selectTodayContent(startLevel, preferences.newWordCount, { ...wordHistory, listeningEnabled: preferences.listeningEnabled }), budgetMinutes, availableReviewCardIds, ...preferences });
   const projected = projectLearningCheckpoint(built.state, capabilities, new Date(now));
+  const progress = learningProgressIndex(built.state);
   const visibleCards = projected.cards;
   const cards = visibleCards.map((card) => {
-    const attempt = built.state.attempts.find((candidate) => candidate.id === card.sourceAttemptId);
+    const attempt = progress.attemptsById.get(card.sourceAttemptId);
     const snapshot = attempt ? resolvedReviewSnapshotForAttempt(attempt) : undefined;
     const assetId = attempt?.contentId.startsWith("word:") ? attempt.contentId.slice(5) : undefined;
     const audio = attempt && card.dimension !== "reading" ? trustedReviewAudioExerciseForAttempt(attempt) : undefined;
@@ -159,7 +162,7 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
     };
   });
   const mistakes = projected.mistakes.map((mistake) => {
-    const attempt = built.state.attempts.find((candidate) => candidate.id === mistake.sourceAttemptId);
+    const attempt = progress.attemptsById.get(mistake.sourceAttemptId);
     const dimension = attempt?.dimension ?? "reading";
     const mistakeCanonical = mistake.canonicalContentKey ?? attempt?.canonicalContentKey ?? attempt?.reviewSnapshot?.canonicalContentKey;
     const cardId = built.state.cards.find((card) => {
@@ -208,6 +211,7 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
     practiceQuestionsCompleted: (built.state.practiceSessions ?? [])
       .filter((practice) => practice.dailySessionId === session.id)
       .reduce((count, practice) => Math.max(count, practice.answers.length), 0),
+    progress,
   };
 }
 function response(data: ReturnType<typeof view>, fresh: boolean, id: string, revision: number, account: boolean, capabilities: ProductCapabilities, usage: { dailyNewItems: number; dailyReviewGrades: number }, feedback?: { correct: boolean; correctAnswerText: string; explanation?: string }, savedWords: Awaited<ReturnType<typeof getDictionaryWordsByIds>> = [], flashcardReview?: { added: number; already: number }) {
@@ -215,9 +219,9 @@ function response(data: ReturnType<typeof view>, fresh: boolean, id: string, rev
   const dictionaryAssetIds = new Set<string>(data.state.savedWordIds ?? []);
   for (const card of data.state.cards) if (card.contentId.startsWith("word:")) dictionaryAssetIds.add(card.contentId.slice(5));
   for (const session of data.state.dailySessions) for (const item of session.items) if (item.id.startsWith("dictionary:")) dictionaryAssetIds.add(item.id.slice("dictionary:".length));
-  const dictionaryProgress = Object.fromEntries([...dictionaryAssetIds].map((assetId) => [assetId, dictionaryWordProgress(data.state, assetId, new Date().toISOString())]));
-  const topicAssetIds = [...new Set(learningTopics.flatMap((topic) => topic.wordAssetIds))];
-  const topicProgress = Object.fromEntries(topicAssetIds.map((assetId) => [assetId, topicWordProgressFromState(data.state, assetId)]));
+  const now = new Date().toISOString();
+  const dictionaryProgress = Object.fromEntries([...dictionaryAssetIds].map((assetId) => [assetId, data.progress.dictionary(assetId, now)]));
+  const topicProgress = Object.fromEntries(topicAssetIds.map((assetId) => [assetId, data.progress.topic(assetId)]));
   const res = NextResponse.json({
     session: data.session,
     cards: data.cards,
