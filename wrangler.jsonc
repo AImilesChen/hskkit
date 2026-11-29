@@ -30,7 +30,8 @@
 	"durable_objects": {
 		"bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
 	},
-	"migrations": [{ "tag": "hskkit-isr-queue-v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+	// Existing production namespace: preserve its already-applied migration tag.
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
 	"vars": {
 		"DEEPSEEK_BASE_URL": "https://api.deepseek.com",
 		"DEEPSEEK_MODEL": "deepseek-flash",

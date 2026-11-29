@@ -81,6 +81,17 @@ jobs:
             echo "Missing repository secret CLOUDFLARE_API_TOKEN" >&2
             exit 1
           fi
+      - name: Verify existing ISR queue migration record before rebuilding
+        if: contains(github.event.head_commit.message, '[cpu-cache-recovery]')
+        run: |
+          node --input-type=module <<'JS'
+          const endpoint = 'https://api.cloudflare.com/client/v4/accounts/' + process.env.CLOUDFLARE_ACCOUNT_ID + '/workers/services/hskkit/environments/production';
+          const response = await fetch(endpoint, {headers:{Authorization:'Bearer ' + process.env.CLOUDFLARE_API_TOKEN},redirect:'error',signal:AbortSignal.timeout(30000)});
+          if (!response.ok) throw Error('Cannot verify existing Worker migration record: HTTP ' + response.status);
+          const body = await response.json();
+          if (body.success !== true || body.result?.script?.migration_tag !== 'v1') throw Error('Existing migration tag differs from the verified production v1 record; refusing lifecycle changes');
+          console.log('Existing production migration v1 confirmed; reusing DOQueueHandler without creating or deleting a namespace.');
+          JS
       - name: Check storage maintenance protection
         run: node --test tests/storage-maintenance.test.mts tests/storage-build-check.test.mts
       - name: Build and verify pinned vocabulary comparison
@@ -181,11 +192,11 @@ jobs:
           fi
           npx wrangler versions deploy "$version_id@100%" --yes
           echo "STORAGE_WORKER_VERSION=$version_id" >> "$GITHUB_ENV"
-      - name: Apply first ISR queue migration with the verified Worker
+      - name: Reuse existing ISR queue with the verified Worker
         if: contains(github.event.head_commit.message, '[cpu-cache-recovery]')
         run: |
-          # New Durable Object classes require deploy; versions upload cannot
-          # apply their lifecycle migration. All existing gates above still run.
+          # v1 is already applied in production. Keep its tag and namespace;
+          # deploy the missing binding without replaying class creation.
           node scripts/prepare-public-word-assets.cjs --verify
           npx wrangler deploy --keep-vars | tee "$RUNNER_TEMP/worker-upload.log"
           version_id=$(grep -Eo '(Current|Worker) Version ID: [0-9a-f-]{36}' "$RUNNER_TEMP/worker-upload.log" | tail -1 | awk '{print $4}')
