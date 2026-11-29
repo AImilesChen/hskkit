@@ -55,7 +55,7 @@ async function discard(response){if(response.body)await bounded('drain response 
  }
  if (new URL(request.url).pathname === '/levels') {
    const original=env.NEXT_INC_CACHE_R2_BUCKET;
-   env={...env,NEXT_INC_CACHE_R2_BUCKET:new Proxy(original,{get(target,key){if(key==='get')return async(...args)=>{const item=await target.get(...args);return item?{json:()=>item.json(),uploaded:new Date(0)}:null;};const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}})};
+   env={...env,NEXT_INC_CACHE_R2_BUCKET:new Proxy(original,{get(target,key){if(key==='get')return async(...args)=>{const item=await target.get(...args);return item?{json:async()=>({...await item.json(),revalidate:60}),uploaded:new Date(0)}:null;};const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}})};
  }
  `;
  const observedSource=src.replace(requestAnchor,requestAnchor+isrProbe+' console.error("local-probe: request received",new URL(request.url).pathname,Boolean(request.headers.get("cookie")));').replace(importAnchor,'console.error("local-probe: Next import starting"); '+importAnchor+' console.error("local-probe: Next import ready");').replace(contextAnchor,

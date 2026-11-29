@@ -34,6 +34,7 @@ jobs:
           tests/learning-progress-index.test.mts tests/learning-single-flight.test.mts
           tests/public-document-assets.test.mts tests/public-word-assets.test.mts
           tests/prepare-public-word-assets.test.cjs tests/compact-public-word-manifest.test.cjs
+          tests/cpu-isr-release.test.cjs
           tests/dictionary-p2-learning-loop.test.mts tests/topics-p1.test.mts
           tests/today-load-recovery-navigation.test.mts tests/today-legacy-word-completion.test.mts
           tests/account-authentication.test.mts tests/google-sign-in-flow.test.mts
