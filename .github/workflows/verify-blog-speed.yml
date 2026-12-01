@@ -1,0 +1,59 @@
+name: Verify blog speed without deployment
+on:
+  push:
+    branches: [perf/blog-and-home-speed-20261201]
+permissions:
+  contents: read
+concurrency:
+  group: hskkit-blog-speed-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Fetch the exact production baseline
+        run: git fetch --no-tags --depth=1 origin d04430d0034376fd3a0c96ef375e56ac7e10f7c7
+      - name: Preserve layout, fonts, text, learning and publishing behavior
+        run: node scripts/check-blog-speed-preservation.cjs
+      - name: Verify cache visibility, response bytes, preview access and existing interactions
+        run: >-
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test
+          tests/public-blog-response.test.mts tests/blog-media-public-route.test.mts
+          tests/blog-ab.test.mts tests/blog-content-release.test.mts
+          tests/public-document-assets.test.mts tests/cpu-isr-release.test.cjs
+          tests/sign-in-dialog.test.mts
+      - name: Verify native Workers Cache API behavior locally
+        run: node scripts/check-blog-speed-workerd.cjs
+      - run: node node_modules/typescript/bin/tsc --noEmit --incremental false
+      - name: Build the complete production Worker without deployment credentials
+        run: |
+          npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+          node scripts/patch-open-next-email.mjs
+          node scripts/prepare-public-word-assets.cjs
+      - name: Verify built Worker guards and unchanged cached page bytes
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          node scripts/run-cache-gate.cjs | tee .open-next/blog-speed-runtime.log
+          node scripts/prepare-public-word-assets.cjs --verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blog-speed-verification
+          path: |
+            .open-next/blog-speed-runtime.log
+            .open-next/worker-size-check.json
+          retention-days: 3
