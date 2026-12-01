@@ -17,10 +17,14 @@ export async function GET(request: Request, context: Context) {
   if (!key) return new Response("Not found", { status: 404 });
 
   let allowAdmin = false;
-  try {
-    await requireBlogAdmin();
-    allowAdmin = true;
-  } catch {}
+  // Ordinary public images do not need an administrator identity lookup.
+  // Cookie/authorization-bearing previews retain exactly the previous checks.
+  if (request.headers.has("cookie") || request.headers.has("authorization")) {
+    try {
+      await requireBlogAdmin();
+      allowAdmin = true;
+    } catch {}
+  }
 
   const object = await getBlogMedia(key, allowAdmin);
   if (!object) return new Response("Not found", { status: 404 });
