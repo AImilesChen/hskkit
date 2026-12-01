@@ -73,3 +73,16 @@ if (!documentSource.includes(documentMarker)) {
   const shortcut = `const documentResponse = await publicDocumentResponse(request, env.ASSETS, ${JSON.stringify(build)});\n            if (documentResponse) return documentResponse;\n            `;
   await writeFile(workerPath, prelude + documentSource.replace(anchor, shortcut + anchor));
 }
+
+// Public blog responses reuse their original renderer/bytes. Current publication
+// stamps gate every edge lookup; private and unusual requests retain Next.
+const blogMarker = "/* hskkit-public-blog-response-cache */";
+const blogSource = await readFile(workerPath, "utf8");
+if (!blogSource.includes(blogMarker)) {
+  const anchor = 'const { handler } = await import("./server-functions/default/handler.mjs");';
+  if (!blogSource.includes(anchor)) throw new Error("Missing public blog cache insertion point");
+  const build = (await readFile(new URL("../.next/BUILD_ID", import.meta.url), "utf8")).trim();
+  const prelude = `${blogMarker}\nimport { publicBlogResponse } from "../src/lib/runtime/public-blog-response.ts";\n`;
+  const shortcut = `const blogResponse = await publicBlogResponse(request, env, ${JSON.stringify(build)}, async () => {\n                const { handler: renderBlog } = await import("./server-functions/default/handler.mjs");\n                return renderBlog(reqOrResp, env, ctx, request.signal);\n            });\n            if (blogResponse) return blogResponse;\n            `;
+  await writeFile(workerPath, prelude + blogSource.replace(anchor, shortcut + anchor));
+}
