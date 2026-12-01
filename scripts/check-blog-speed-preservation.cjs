@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const base = 'd04430d0034376fd3a0c96ef375e56ac7e10f7c7';
+const normalize = text => text.replaceAll('\r\n', '\n');
+const original = file => normalize(execFileSync('git', ['show', `${base}:${file}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
+const current = file => normalize(fs.readFileSync(file, 'utf8'));
+const expected = new Set(['scripts/patch-open-next-email.mjs','src/app/api/v1/blog/media/[...key]/route.ts','src/app/components/home-quick-flashcards.tsx']);
+const tracked = execFileSync('git', ['diff', '--name-only', base, '--', 'src', 'scripts', 'tests', '.github', 'next.config.ts', 'open-next.config.ts', 'package.json', 'package-lock.json', 'wrangler.jsonc'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+for (const file of tracked) assert.ok(expected.has(file) || file === '.github/workflows/verify-blog-speed.yml' || file === 'src/lib/runtime/public-blog-response.ts' || file.startsWith('tests/public-blog-response.') || file === 'tests/blog-media-public-route.test.mts' || file.startsWith('scripts/check-blog-speed-'), `Unexpected production change: ${file}`);
+const home = 'src/app/components/home-quick-flashcards.tsx';
+assert.equal(current(home).replace('height="480" fetchPriority="high" decoding="async"', 'height="480"'), original(home), 'Only image loading hints may change on the home flashcards');
+const exact = ['src/app/page.tsx','src/app/layout.tsx','src/app/globals.css','src/app/homepage.css','src/app/site-header.tsx','src/app/site-header.css','src/app/site-footer.tsx','src/app/site-footer.css','src/app/components/aqua-flashcards.css','src/app/blog/page.tsx','src/app/blog/blog.css','src/app/blog/[slug]/page.tsx','src/lib/blog/access.ts','src/lib/blog/repository.ts','src/lib/blog/domain.ts','src/app/api/v1/learning/route.ts','src/app/components/learning-dashboard.tsx','next.config.ts','open-next.config.ts','package.json','package-lock.json','wrangler.jsonc'];
+for (const file of exact) assert.equal(current(file), original(file), `Unchanged source differs: ${file}`);
+console.log(JSON.stringify({ passed: true, baseline: base, exactPreservationFiles: exact.length, homeOnlyImageLoadingHints: true, fontsStylesLayoutCopyLearningAndPublishingUnchanged: true, noNewBindingsOrPackages: true }));
