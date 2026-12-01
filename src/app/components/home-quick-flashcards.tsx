@@ -118,7 +118,7 @@ export default function HomeQuickFlashcards({ cards }: { cards: DemoCard[] }) {
                 <p className="aqua-definition">{card.meaning}</p>
                 {card.example ? <div className="aqua-example"><p className="aqua-eyebrow">In a sentence</p><p lang="zh-Hans">{card.example.hanzi}</p><p className="aqua-example-pinyin">{card.example.pinyin}</p><p className="aqua-example-meaning">{card.example.meaning}</p></div> : null}
               </div> : <div className="aqua-recall" key={`${card.id}-recall`}>
-                <div className="aqua-word-stage"><img className="aqua-writing-grid" src="/flashcards/aqua-writing-grid.png" alt="" width="480" height="480" /><strong lang="zh-Hans" className={card.hanzi.length > 1 ? "aqua-multiword" : ""}>{card.hanzi}</strong><span className="aqua-recall-label" aria-hidden="true">Recall</span></div>
+                <div className="aqua-word-stage"><img className="aqua-writing-grid" src="/flashcards/aqua-writing-grid.png" alt="" width="480" height="480" fetchPriority="high" decoding="async" /><strong lang="zh-Hans" className={card.hanzi.length > 1 ? "aqua-multiword" : ""}>{card.hanzi}</strong><span className="aqua-recall-label" aria-hidden="true">Recall</span></div>
                 <p>What does this word mean?</p>
               </div>}
               <div className="aqua-card-footer">{revealed ? <Link href={`/word/${card.id}`} className="aqua-word-link">Explore this word <FlashcardIcon name="arrow-up-right" /></Link> : <><span><FlashcardIcon name="arrows-clockwise" /> Tap to reveal</span><kbd>Space</kbd></>}</div>
