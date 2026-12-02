@@ -12,14 +12,26 @@ export function trustedReviewAudioExerciseForAttempt(attempt: Attempt): AudioExe
   const assetId = attempt.contentId.startsWith("word:") ? attempt.contentId.slice("word:".length) : catalogItem?.assetId;
   if (!assetId || attempt.dimension === "reading") return undefined;
   const mode = attempt.dimension === "context_audio" ? "context_audio" : "audio";
-  return [trustedTodayAudioExercise(assetId, mode), trustedAudioExercise(assetId, mode)]
-    .find((exercise) => exercise?.contentId === attempt.contentId && exercise.contentVersion === attempt.contentVersion);
+  const today = trustedTodayAudioExercise(assetId, mode);
+  if (today?.contentId === attempt.contentId && today.contentVersion === attempt.contentVersion) return today;
+  const catalog = trustedAudioExercise(assetId, mode);
+  return catalog?.contentId === attempt.contentId && catalog.contentVersion === attempt.contentVersion ? catalog : undefined;
+}
+
+/** Reuse validated audio only inside one read of one learning state. */
+export function createReviewContentResolver() {
+  const audioByAttempt = new WeakMap<Attempt, AudioExercise | undefined>();
+  const audio = (attempt: Attempt) => {
+    if (!audioByAttempt.has(attempt)) audioByAttempt.set(attempt, trustedReviewAudioExerciseForAttempt(attempt));
+    return audioByAttempt.get(attempt);
+  };
+  return { audio, snapshot: (attempt: Attempt) => resolvedReviewSnapshotForAttempt(attempt, audio) };
 }
 
 /** Restores only questions that still exist in a trusted, versioned source. Unknown legacy attempts remain honest self-recall items. */
-export function resolvedReviewSnapshotForAttempt(attempt: Attempt): ReviewSnapshot | undefined {
+export function resolvedReviewSnapshotForAttempt(attempt: Attempt, resolveAudio = trustedReviewAudioExerciseForAttempt): ReviewSnapshot | undefined {
   if (attempt.contentId.startsWith("word:") || attempt.contentId.startsWith("catalog:")) {
-    const exercise = trustedReviewAudioExerciseForAttempt(attempt);
+    const exercise = resolveAudio(attempt);
     if (!exercise) return undefined;
     const trustedAnswerText = exercise.options[exercise.correctAnswer];
     const stored = attempt.reviewSnapshot;

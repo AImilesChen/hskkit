@@ -44,7 +44,7 @@ import { computeSessionStreak } from "../../../../lib/account/domain";
 import { computeOffsetSessionStreak, deriveHomeNextStep, learningLocalDay } from "../../../../lib/learning/progress";
 import { checkReviewAnswer, reviewSnapshotFromStep7Exercise } from "../../../../lib/learning/review-content";
 import { reviewLevelControl } from "../../../../lib/learning/review-session";
-import { resolvedReviewSnapshotForAttempt, trustedReviewAudioExerciseForAttempt } from "../../../../lib/learning/review-content-resolver";
+import { createReviewContentResolver, resolvedReviewSnapshotForAttempt } from "../../../../lib/learning/review-content-resolver";
 import { getDictionaryLearningContext, getDictionaryWordsByIds } from "../../../../lib/dictionary/p2-server";
 import { resolveDictionaryPractice } from "../../../../lib/dictionary/p2-learning";
 import { learningProgressIndex } from "../../../../lib/learning/progress-index";
@@ -117,12 +117,13 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
   const built = buildDailySession(state, { ownerId, localDay, ruleVersion: "today-v10", now, dailyContent: selectTodayContent(startLevel, preferences.newWordCount, { ...wordHistory, listeningEnabled: preferences.listeningEnabled }), budgetMinutes, availableReviewCardIds, ...preferences });
   const projected = projectLearningCheckpoint(built.state, capabilities, new Date(now));
   const progress = learningProgressIndex(built.state);
+  const reviewContent = createReviewContentResolver();
   const visibleCards = projected.cards;
   const cards = visibleCards.map((card) => {
     const attempt = progress.attemptsById.get(card.sourceAttemptId);
-    const snapshot = attempt ? resolvedReviewSnapshotForAttempt(attempt) : undefined;
+    const snapshot = attempt ? reviewContent.snapshot(attempt) : undefined;
     const assetId = attempt?.contentId.startsWith("word:") ? attempt.contentId.slice(5) : undefined;
-    const audio = attempt && card.dimension !== "reading" ? trustedReviewAudioExerciseForAttempt(attempt) : undefined;
+    const audio = attempt && card.dimension !== "reading" ? reviewContent.audio(attempt) : undefined;
     const vocabulary = audio?.word;
     const formalAudioSrc = snapshot?.audioSrc;
     const formalAudioText = snapshot?.audioText;
@@ -170,7 +171,7 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
       if (mistakeCanonical && card.canonicalContentKey) return card.canonicalContentKey === mistakeCanonical;
       return card.contentId === mistake.contentId && card.contentVersion === mistake.contentVersion;
     })?.id;
-    const snapshot = attempt ? resolvedReviewSnapshotForAttempt(attempt) : undefined;
+    const snapshot = attempt ? reviewContent.snapshot(attempt) : undefined;
     return { ...mistake, cardId, dimension, prompt: attempt?.prompt ?? mistake.contentId, level: snapshot?.level, skill: snapshot?.skillLabel ?? (dimension === "reading" ? "Reading" : "Listening") };
   });
   const mastery = masterySnapshot(built.state);

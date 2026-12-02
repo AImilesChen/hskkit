@@ -1,6 +1,6 @@
 import { listPublishedWords, type StudyWord } from "../dictionary/catalog.ts";
 import { formalWordAudioUrlByContentId } from "../content/level-status.ts";
-import { selectTodayContent, todayContentByAssetId } from "./today-content.ts";
+import { selectTodayContent, todayContentByAssetId, type TodayContentItem } from "./today-content.ts";
 import type { Dimension } from "./domain.ts";
 
 export type AudioMode = "audio" | "context_audio";
@@ -30,6 +30,14 @@ export function audioPlaybackSubject(exercise: Pick<AudioExercise, "assetId" | "
 }
 
 const letters = ["A", "B", "C", "D"] as const;
+
+// These seven defaults depend only on the bundled published catalog, never on
+// an account, date or saved progress. A new deployment loads a new catalog.
+let defaultTodayAudioItems: readonly TodayContentItem[] | undefined;
+function todayAudioItems(): readonly TodayContentItem[] {
+  return defaultTodayAudioItems ??= Array.from({ length: 7 }, (_, index) => selectTodayContent(index + 1))
+    .flatMap((plan) => plan.status === "ready" ? [plan.item] : []);
+}
 
 export function listAudioAssets(): StudyWord[] {
   return listPublishedWords();
@@ -71,18 +79,12 @@ export function trustedAudioExercise(assetId: string, mode: AudioMode): AudioExe
 }
 
 export function trustedTodayAudioExercise(assetId: string, mode: AudioMode): AudioExercise | undefined {
-  const plans = Array.from({ length: 7 }, (_, index) => selectTodayContent(index + 1));
-  const item = plans.flatMap((plan) => plan.status === "ready" ? [plan.item] : []).find((candidate) => candidate.assetId === assetId) ?? todayContentByAssetId(assetId);
+  const defaults = todayAudioItems();
+  const item = defaults.find((candidate) => candidate.assetId === assetId) ?? todayContentByAssetId(assetId);
   if (!item) return undefined;
   if (mode === "context_audio" && !item.example) return undefined;
-  const distractors = plans
-    .flatMap((plan) =>
-      plan.status === "ready" &&
-      plan.item.assetId !== assetId &&
-      (mode === "audio" || Boolean(plan.item.example))
-        ? [plan.item]
-        : [],
-    )
+  const distractors = defaults
+    .filter((candidate) => candidate.assetId !== assetId && (mode === "audio" || Boolean(candidate.example)))
     .slice(0, 3);
   if (distractors.length < 3) return undefined;
   const candidates = [...distractors];

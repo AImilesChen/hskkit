@@ -1,0 +1,59 @@
+name: Verify learning CPU optimization without deployment
+on:
+  push:
+    branches: [perf/learning-cpu-20261202]
+permissions:
+  contents: read
+concurrency:
+  group: hskkit-learning-cpu-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Preserve production presentation, learning responses and write operations
+        run: node scripts/check-learning-cpu-preservation.cjs
+      - name: Compare old review assertions against the exact production implementation
+        run: node scripts/check-learning-cpu-baseline.cjs
+      - name: Check learning progress, review identity, account boundaries and OAuth
+        run: >-
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test
+          tests/review-content-resolver-reuse.test.mts tests/review-listening-library-snapshot.test.mts
+          tests/anonymous-account-fast-path.test.mts tests/account-authentication.test.mts
+          tests/google-sign-in-flow.test.mts tests/sign-in-dialog.test.mts
+          tests/learning-progress-index.test.mts tests/learning-single-flight.test.mts
+          tests/dictionary-p2-learning-loop.test.mts tests/today-legacy-word-completion.test.mts
+          tests/topics-p1.test.mts tests/public-document-assets.test.mts tests/public-word-assets.test.mts
+      - run: node node_modules/typescript/bin/tsc --noEmit --incremental false
+      - name: Build complete production Worker without deployment credentials
+        run: |
+          npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+          node scripts/patch-open-next-email.mjs
+          node scripts/prepare-public-word-assets.cjs
+      - name: Check built Worker cache boundaries and unchanged public page bytes
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          node scripts/run-cache-gate.cjs | tee .open-next/learning-cpu-runtime.log
+          node scripts/prepare-public-word-assets.cjs --verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learning-cpu-verification
+          path: |
+            .open-next/learning-cpu-runtime.log
+            .open-next/worker-size-check.json
+          retention-days: 3

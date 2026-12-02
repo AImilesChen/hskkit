@@ -24,11 +24,25 @@ test('anonymous session response matches the unchanged real Next route and impor
  assert.equal(r.status,expected.status);assert.deepEqual([...r.headers],[...expected.headers]);assert.equal(await r.text(),await expected.text());
  const bundled=await build({entryPoints:[root+'src/lib/runtime/anonymous-account.ts'],bundle:true,write:false,metafile:true,platform:'browser',format:'esm'});
  assert.ok(!Object.keys(bundled.metafile!.inputs).some(input=>/next\/dist\/server|account\/(identity|authentication|storage)|content\/|learning\//.test(input)));
- for(const cookie of ['hskkit_session=valid','hskkit_session=expired','hskkit_account=key','hskkit_guest=progress','consent=yes','malformed'])
+ for(const cookie of ['hskkit_session=valid','hskkit_session=expired','hskkit_account=key','malformed'])
   assert.equal(anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session',{headers:{cookie}})),undefined);
  for(const method of ['HEAD','POST','PUT','DELETE','OPTIONS']) assert.equal(anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session',{method})),undefined);
  for(const tail of ['/','/extra']) assert.equal(anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session'+tail)),undefined);
  assert.equal(anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session',{headers:{'user-agent':'MJ12bot/1.4'}})),undefined);
+});
+
+test('session lookup with non-identity cookies matches the actual anonymous route without reading learning data', async () => {
+ for (const cookie of ['hskkit_guest=progress','consent=yes','_ga=123; _ga_TEST=456; hskkit_guest=progress','hskkit_session_other=not-a-session']) {
+  const response=anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session',{headers:{cookie}}))!;
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{account:null});
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.equal(response.headers.get('set-cookie'),null);
+ }
+ for (const cookie of ['consent=yes; hskkit_session=','hskkit_session=old; hskkit_session=new','hskkit_account=; consent=yes','%68skkit_session=value','hskkit_session','bad cookie=value','consent=yes;']) {
+  assert.equal(anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session',{headers:{cookie}})),undefined);
+ }
+ assert.equal(anonymousAccountResponse(new Request('https://hskkit.test/api/v1/account/session',{headers:{authorization:'Bearer fixture'}})),undefined);
 });
 test("Every account, guest, arbitrary and malformed cookie goes through the original identity path",()=>{
  for(const cookie of ['hskkit_session=fixture','hskkit_account=fixture','hskkit_guest=fixture','consent=yes','malformed','%68skkit_session=fixture'])assert.equal(anonymousAccountResponse(new Request('https://hskkit.com/api/v1/account',{headers:{cookie}})),undefined);
