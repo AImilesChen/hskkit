@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - name: Fetch the exact production baseline for preservation checks
+        run: git fetch --no-tags --depth=1 origin ee20bd7762049d802383334493e8432840530084
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
