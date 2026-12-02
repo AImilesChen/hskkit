@@ -132,7 +132,13 @@ async function discard(response){if(response.body)await bounded('drain response 
   }
   progress('stateless account');const anon=await checkedFetch(worker,'http://localhost/api/v1/account');assert.equal(anon.headers.get('x-local-next-dispatched'),'0');assert.equal(anon.headers.get('cache-control'),'private, no-store');assert.equal((await anon.json()).account,null);
   const session=await checkedFetch(worker,'http://localhost/api/v1/account/session');assert.equal(session.status,200);assert.equal(session.headers.get('x-local-next-dispatched'),'0');assert.equal(session.headers.get('cache-control'),'private, no-store');assert.deepEqual(await session.json(),{account:null});
-  const cookieSession=await checkedFetch(worker,'http://localhost/api/v1/account/session',{headers:{cookie:'consent=fixture'}});assert.equal(cookieSession.status,200);assert.equal(cookieSession.headers.get('x-local-next-dispatched'),'1');assert.deepEqual(await cookieSession.json(),{account:null});
+  const cookieSession=await checkedFetch(worker,'http://localhost/api/v1/account/session',{headers:{cookie:'consent=fixture'}});assert.equal(cookieSession.status,200);assert.equal(cookieSession.headers.get('x-local-next-dispatched'),'0');assert.equal(cookieSession.headers.get('cache-control'),'private, no-store');assert.deepEqual(await cookieSession.json(),{account:null});
+  const guestSession=await checkedFetch(worker,'http://localhost/api/v1/account/session',{headers:{cookie:'hskkit_guest=fixture; _ga=fixture'}});assert.equal(guestSession.status,200);assert.equal(guestSession.headers.get('x-local-next-dispatched'),'0');assert.deepEqual(await guestSession.json(),{account:null});
+  // Even an invalid identity credential must still reach the existing parser
+  // and authentication route. The short fixture never reads a real database.
+  for(const credential of ['hskkit_session=invalid','hskkit_account=invalid']){
+   const identitySession=await checkedFetch(worker,'http://localhost/api/v1/account/session',{headers:{cookie:credential}});assert.equal(identitySession.status,200);assert.equal(identitySession.headers.get('x-local-next-dispatched'),'1');assert.deepEqual(await identitySession.json(),{account:null});
+  }
   // These are independent assertions. Run the cookie-bearing request before
   // the early body-rejecting POST, which can leave the local emulator draining.
   const cookie=await checkedFetch(worker,'http://localhost/api/v1/account',{headers:{cookie:'consent=fixture'}});assert.equal(cookie.status,200);assert.equal(cookie.headers.get('x-local-next-dispatched'),'1');await discard(cookie);
@@ -141,5 +147,5 @@ async function discard(response){if(response.body)await bounded('drain response 
   checks.push({route:'/levels',staleCache:true,status:200,deduplicatedRevalidations:1});
   const reward=await checkedFetch(worker,'http://localhost/api/v1/account/learning-rewards',{method:'POST',body:'invalid-json'});assert.equal(reward.status,401);assert.equal(reward.headers.get('x-local-next-dispatched'),'0');await discard(reward);
  }finally{await worker.dispose();}
- console.log(JSON.stringify({environment:'local workerd',checks,queryChecks:2,flightResponse:true,statelessAccountChecks:5,productionProbeHeaders:false}));
+ console.log(JSON.stringify({environment:'local workerd',checks,queryChecks:2,flightResponse:true,statelessAccountChecks:8,identityCookiePreservesNext:true,nonIdentitySessionCookiesSkipNext:true,productionProbeHeaders:false}));
 })().catch(error=>{console.error(error);process.exitCode=1});
