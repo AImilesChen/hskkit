@@ -2,6 +2,7 @@ import type { IncrementalCache } from '@opennextjs/aws/types/overrides.js';
 import policy from './public-word-asset-policy.json' with { type: 'json' };
 import characterSlugs from '../dictionary/character-prebuild-slugs.json' with { type: 'json' };
 import studyPages from './public-study-page-policy.json' with { type: 'json' };
+import { knownStructuredWordId } from './word-not-found.ts';
 
 const aliases = new Set(policy.aliases);
 const ranges: Record<string, number[][]> = policy.ranges;
@@ -26,10 +27,11 @@ const publicAssetKey = (key: string, cacheType = 'cache') =>
 // Do not import the catalog or its runtime indexes into the lightweight worker.
 export function publicWordAssetKey(key: string, cacheType = 'cache'): boolean {
   if (cacheType !== 'cache') return false;
-  const route = /^\/?word\/([^/%?#]+)(?:\/practice)?$/.exec(key);
+  const route = /^\/?word\/([^/%?#]+)(\/practice)?$/.exec(key);
   if (!route) return false;
   const slug = route[1];
   if (aliases.has(slug)) return true;
+  if (!route[2] && slug.startsWith('hsk3.word.') && knownStructuredWordId(slug)) return true;
   const match = /^(.*)\.(\d+)(\.v\d+)$/.exec(slug);
   if (!match) return false;
   const number = Number(match[2]);

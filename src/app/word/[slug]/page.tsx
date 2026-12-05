@@ -8,7 +8,7 @@ import { DictionaryWordActions } from "../../components/dictionary-word-actions"
 import TodayWordCompletion from "../../components/today-word-completion";
 import { WordScriptToggle } from "../../components/word-script-toggle";
 import { StudyPage } from "../../components/study-shell";
-import { wordPrebuildParams } from "@/lib/dictionary/word-prebuild";
+import { wordDetailPrebuildParams } from "@/lib/dictionary/word-prebuild";
 import { wordDetailContent, type DetailWord } from "@/lib/dictionary/word-detail-content";
 import { getDictionaryLearningContext } from "@/lib/dictionary/p2-server";
 import { getPublishedWordBySlug, splitDictionaryMeanings } from "@/lib/dictionary/runtime-word";
@@ -46,7 +46,7 @@ function WordExample({ example, target }: { example: { hanzi: string; pinyin: st
 export const revalidate = false;
 
 export function generateStaticParams() {
-  return wordPrebuildParams();
+  return wordDetailPrebuildParams();
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

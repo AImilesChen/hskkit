@@ -6,18 +6,28 @@ import characters from '../src/lib/dictionary/character-prebuild-slugs.json' wit
 import characterIndex from '../src/lib/dictionary/character-index.json' with { type: 'json' };
 import slugs from '../src/lib/dictionary/word-prebuild-slugs.json' with { type: 'json' };
 import validity from '../src/lib/runtime/word-route-validity.json' with { type: 'json' };
+import { wordDetailPrebuildParams, wordPrebuildParams } from '../src/lib/dictionary/word-prebuild.ts';
 
 test('compact asset policy exactly matches the generated slugs, including retained IDs and gaps', () => {
   const selected = new Set(slugs);
+  const details = new Set(wordDetailPrebuildParams().map(param => param.slug));
+  let additionalLegacyDetails = 0;
+  assert.deepEqual(wordPrebuildParams().map(param => param.slug), slugs);
   for (const slug of slugs) for (const tail of ['', '/practice'])
     assert.equal(publicWordAssetKey('/word/' + slug + tail), true, slug);
   for (const [key, intervals] of Object.entries(validity)) {
     const match = /^(.*)(\.v\d+):(\d+)$/.exec(key)!;
     for (let n = 0; n <= intervals.at(-1)![1] + 1; n++) {
       const slug = `${match[1]}.${String(n).padStart(Number(match[3]), '0')}${match[2]}`;
-      assert.equal(publicWordAssetKey('/word/' + slug), selected.has(slug), slug);
+      const legacyDetail = key.startsWith('hsk3.') && intervals.some(([first, last]) => n >= first && n <= last);
+      assert.equal(details.has(slug), selected.has(slug) || legacyDetail, slug);
+      assert.equal(publicWordAssetKey('/word/' + slug), details.has(slug), slug);
+      assert.equal(publicWordAssetKey('/word/' + slug + '/practice'), selected.has(slug), slug);
+      if (legacyDetail && !selected.has(slug)) additionalLegacyDetails++;
     }
   }
+  assert.equal(details.size, selected.size + additionalLegacyDetails, 'Unexpected or duplicate detail routes');
+  assert.ok(additionalLegacyDetails > 0);
 });
 
 test('private, mutable, encoded and data-cache keys cannot use immutable word storage', () => {
@@ -38,11 +48,13 @@ test('public word reads never touch R2 and writes cannot create duplicate R2 cac
   await cache.get('/word/xue-xi');
   await cache.set('/word/xue-xi', { type: 'app', html: 'x', rsc: 'x' });
   await cache.delete('/word/xue-xi');
-  assert.deepEqual(calls, ['assets.get']);
+  await cache.get('/word/hsk3.word.l4.0049.v1');
+  await cache.set('/word/hsk3.word.l4.0049.v1', { type: 'app', html: 'x', rsc: 'x' });
+  assert.deepEqual(calls, ['assets.get', 'assets.get']);
   await cache.get('/dictionary');
   await cache.set('/dictionary', { type: 'app', html: 'x', rsc: 'x' });
   await cache.delete('/dictionary');
-  assert.deepEqual(calls.slice(1), ['r2.get', 'r2.set', 'r2.delete']);
+  assert.deepEqual(calls.slice(2), ['r2.get', 'r2.set', 'r2.delete']);
   await cache.get('/word/xue-xi', 'fetch');
   assert.equal(calls.at(-1), 'r2.get');
 });

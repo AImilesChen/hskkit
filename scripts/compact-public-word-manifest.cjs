@@ -1,6 +1,7 @@
 // Public words already have immutable asset caches. Their two blocking dynamic
-// routes are sufficient at runtime; do not inline 22k identical route records.
+// routes are sufficient at runtime; do not inline thousands of route records.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const { wordBuildRoutes } = require('./word-build-routes.cjs');
 function compact(root) {
   const next = path.join(root, '.next'), file = path.join(next, 'prerender-manifest.json');
   const raw = fs.readFileSync(file, 'utf8'), manifest = JSON.parse(raw);
@@ -10,13 +11,11 @@ function compact(root) {
   for (const route of ['/word/[slug]', '/word/[slug]/practice'])
     assert.equal(manifest.dynamicRoutes[route]?.fallback, null, 'Word runtime must retain blocking dynamic fallback');
   assert.equal(manifest.dynamicRoutes['/character/[hanzi]']?.fallback, null, 'Character runtime must retain blocking dynamic fallback');
-  const slugs = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/dictionary/word-prebuild-slugs.json'), 'utf8'));
-  assert.ok(slugs.length > 0 && slugs.length <= 15000);
+  const { entries, legacyDetails } = wordBuildRoutes(root);
   const full = JSON.parse(raw);
-  for (const slug of slugs) for (const tail of ['', '/practice']) {
-    const route = `/word/${slug}${tail}`;
+  for (const { route, source } of entries) {
     assert.equal(manifest.routes[route]?.initialRevalidateSeconds, false, `Word is not immutable: ${route}`);
-    assert.equal(manifest.routes[route].srcRoute, tail ? '/word/[slug]/practice' : '/word/[slug]');
+    assert.equal(manifest.routes[route].srcRoute, source);
     delete manifest.routes[route];
   }
   const characters = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/dictionary/character-prebuild-slugs.json'), 'utf8'));
@@ -35,7 +34,7 @@ function compact(root) {
   fs.writeFileSync(backup, JSON.stringify({ build: fs.readFileSync(path.join(next, 'BUILD_ID'), 'utf8').trim(), manifest: full }));
   const bytes = JSON.stringify(manifest);
   fs.writeFileSync(file, bytes); fs.writeFileSync(standalone, bytes);
-  const report = { publicWordEntriesRemoved: slugs.length * 2, publicCharacterEntriesRemoved: characters.length, retainedRoutes: Object.keys(manifest.routes).length,
+  const report = { publicWordEntriesRemoved: entries.length, legacyDetailEntriesRemoved: legacyDetails.length, publicCharacterEntriesRemoved: characters.length, retainedRoutes: Object.keys(manifest.routes).length,
     originalManifestBytes: Buffer.byteLength(raw), runtimeManifestBytes: Buffer.byteLength(bytes),
     dynamicWordFallbacksPreserved: true, dynamicCharacterFallbackPreserved: true, pageFilesModified: false };
   fs.writeFileSync(path.join(root, '.open-next/public-word-manifest-compact.json'), JSON.stringify(report, null, 2));

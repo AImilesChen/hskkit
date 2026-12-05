@@ -9,9 +9,10 @@ const {unstable_startWorker}=require('wrangler');
 const common={compatibilityDate:'2026-05-24',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],sendMetrics:false,envFiles:[],dev:{remote:false,persist:path.join(T,'state'),server:{port:0},inspector:{hostname:'127.0.0.1',port:0},watch:false,liveReload:false,logLevel:'info'}};
 const checkStarted=Date.now();
 const wordRoutes=['/word/hsk2025.word.l1.0102.v1','/word/hsk2025.word.l1.0102.v1/practice','/word/hsk2025.word.l4.1763.v1','/word/hsk2025.word.l6.3727.v1','/word/hsk2025.word.l7.09094.v1/practice','/word/xue-xi'];
+const legacyDetailRoutes=['/word/hsk3.word.l1.0035.v1','/word/hsk3.word.l2.0563.v1','/word/hsk3.word.l3.0309.v1','/word/hsk3.word.l4.0049.v1','/word/hsk3.word.l5.0425.v1'];
 const characterRoutes=['/character/学','/character/半','/character/爱','/character/餐'];
 const studyRoutes=Array.from({length:7},(_,i)=>`/vocabulary/${i+1}`);
-const assetRoutes=[...wordRoutes,...characterRoutes,...studyRoutes];
+const assetRoutes=[...wordRoutes,...legacyDetailRoutes,...characterRoutes,...studyRoutes];
 const progress=message=>console.log(`cache-check (${Math.round((Date.now()-checkStarted)/1000)}s): ${message}`);
 async function bounded(label,promise,ms=30000){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(`Local verification timed out: ${label}`)),ms);})]);}finally{clearTimeout(timer);}}
 const workerAddresses=new WeakMap();

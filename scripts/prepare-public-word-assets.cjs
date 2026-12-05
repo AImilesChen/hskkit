@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { wordBuildRoutes } = require('./word-build-routes.cjs');
 
 const CACHE_DIR = 'cdn-cgi/_next_cache';
 const MAX_ASSET_FILES = 90000;
@@ -25,9 +26,7 @@ function filesUnder(root) {
 function prepare(root, { verify = false } = {}) {
   const build = fs.readFileSync(path.join(root, '.next/BUILD_ID'), 'utf8').trim();
   assert.match(build, /^[A-Za-z0-9_-]{21}$/);
-  const slugs = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/dictionary/word-prebuild-slugs.json'), 'utf8'));
-  assert.ok(slugs.length > 0 && slugs.length <= 15000);
-  assert.equal(new Set(slugs).size, slugs.length, 'Duplicate public word');
+  const { entries: wordRoutes, pairedSlugs, legacyDetails } = wordBuildRoutes(root);
   const characters = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/dictionary/character-prebuild-slugs.json'), 'utf8'));
   const studyPages = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/runtime/public-study-page-policy.json'), 'utf8'));
   assert.deepEqual(studyPages, ['/', ...Array.from({length:7}, (_,i)=>`/vocabulary/${i+1}`)]);
@@ -40,15 +39,14 @@ function prepare(root, { verify = false } = {}) {
   const assets = path.join(root, '.open-next/assets');
   const cache = path.join(root, '.open-next/cache', build);
   let totalBytes = 0;
+  let legacyDetailBytes = 0;
   let characterBytes = 0;
   let studyBytes = 0;
   const digest = crypto.createHash('sha256');
   const entries = [];
-  for (const slug of slugs) {
-    assert.match(slug, /^(?:[a-z]+(?:-[a-z]+)*|(?:hsk3|hsk2025)\.word\.l[1-7]\.\d{4,5}\.v\d+)$/);
-  }
+  const legacyDetailRoutes = new Set(legacyDetails.map(slug => `/word/${slug}`));
   for (const hanzi of characters) assert.match(hanzi, /^[\u3400-\u9fff]$/);
-  const routes = [...slugs.flatMap(slug => [`/word/${slug}`, `/word/${slug}/practice`]),
+  const routes = [...wordRoutes.map(entry => entry.route),
     ...characters.map(hanzi => `/character/${hanzi}`), ...studyPages];
   for (const route of routes) {
       assert.equal(manifest.routes[route]?.initialRevalidateSeconds, false, `Public page is missing or not immutable: ${route}`);
@@ -63,6 +61,7 @@ function prepare(root, { verify = false } = {}) {
       if (studyPages.includes(route)) studyBytes += bytes.length;
       else if (route.startsWith('/character/')) characterBytes += bytes.length;
       else totalBytes += bytes.length;
+      if (legacyDetailRoutes.has(route)) legacyDetailBytes += bytes.length;
       assert.ok(totalBytes <= MAX_WORD_BYTES, 'Public word asset byte budget exceeded');
       assert.ok(characterBytes <= MAX_CHARACTER_BYTES, 'Public character asset byte budget exceeded');
       assert.ok(studyBytes <= MAX_STUDY_BYTES, 'Public study page asset byte budget exceeded');
@@ -81,7 +80,8 @@ function prepare(root, { verify = false } = {}) {
   assert.equal(bundled.length, entries.length, 'Unexpected or obsolete public word assets');
   const totalFiles = filesUnder(assets).length;
   assert.ok(totalFiles <= MAX_ASSET_FILES, `Static asset file budget exceeded: ${totalFiles}`);
-  const report = { schemaVersion: 1, build, publicWords: slugs.length, wordAssets: slugs.length * 2,
+  const report = { schemaVersion: 1, build, publicWords: pairedSlugs.length + legacyDetails.length, wordAssets: wordRoutes.length,
+    legacyDetailAssets: legacyDetails.length, legacyDetailBytes,
     wordBytes: totalBytes, publicCharacters: characters.length, characterAssets: characters.length,
     characterBytes, publicStudyPages: studyPages.length, studyBytes, plannedStudyR2Bytes: 0,
     totalPublicAssets: entries.length, totalAssetFiles: totalFiles, manifestSha256: digest.digest('hex'),

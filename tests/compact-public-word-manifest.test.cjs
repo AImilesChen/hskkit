@@ -8,9 +8,10 @@ function fixture(t, revalidate = false, fallback = null) {
     assert.ok(path.basename(root).startsWith('hskkit-manifest-'));
     fs.rmSync(root, { recursive: true, force: true });
   });
-  for (const dir of ['.next/standalone/.next', '.next/server/app/word', 'src/lib/dictionary', '.open-next'])
+  for (const dir of ['.next/standalone/.next', '.next/server/app/word', 'src/lib/dictionary', 'src/lib/content', 'src/lib/runtime', '.open-next'])
     fs.mkdirSync(path.join(root, dir), { recursive: true });
   const routes = { '/dictionary': { initialRevalidateSeconds: 86400 } };
+  routes['/word/hsk3.word.l4.0049.v1'] = { initialRevalidateSeconds: revalidate, srcRoute: '/word/[slug]' };
   routes['/character/学'] = { initialRevalidateSeconds: false, srcRoute: '/character/[hanzi]' };
   for (const tail of ['', '/practice']) routes['/word/xue-xi' + tail] = {
     initialRevalidateSeconds: revalidate, srcRoute: '/word/[slug]' + tail,
@@ -24,13 +25,16 @@ function fixture(t, revalidate = false, fallback = null) {
     fs.writeFileSync(path.join(root, f), JSON.stringify(manifest));
   fs.writeFileSync(path.join(root, '.next/BUILD_ID'), 'TestBuild0123456789ab');
   fs.writeFileSync(path.join(root, 'src/lib/dictionary/word-prebuild-slugs.json'), '["xue-xi"]');
+  fs.writeFileSync(path.join(root, 'src/lib/runtime/word-route-validity.json'), '{"hsk3.word.l4.v1:4":[[49,49]]}');
+  fs.writeFileSync(path.join(root, 'src/lib/content/legacy-word-redirects.json'), '{}');
   fs.writeFileSync(path.join(root, 'src/lib/dictionary/character-prebuild-slugs.json'), '["学"]');
   fs.writeFileSync(path.join(root, '.next/server/app/word/xue-xi.html'), 'EXACT ORIGINAL PAGE');
   return { root, manifest };
 }
 test('compaction preserves both dynamic fallbacks, full publication proof and every page byte', t => {
   const { root, manifest } = fixture(t), report = compact(root);
-  assert.equal(report.publicWordEntriesRemoved, 2);
+  assert.equal(report.publicWordEntriesRemoved, 3);
+  assert.equal(report.legacyDetailEntriesRemoved, 1);
   assert.equal(report.publicCharacterEntriesRemoved, 1);
   const runtime = JSON.parse(fs.readFileSync(path.join(root, '.next/prerender-manifest.json')));
   assert.deepEqual(runtime.routes, { '/dictionary': manifest.routes['/dictionary'] });
