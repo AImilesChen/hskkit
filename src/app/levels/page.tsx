@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StudyPage } from "../components/study-shell";
 import { getHsk3LevelStatuses } from "@/lib/content/level-status";
+import { siteName } from "@/lib/site-identity";
 import styles from "./levels.module.css";
 
 const title = "HSK Levels 1–9: Compare Levels & Find Your Starting Point | HSKKit";
 const description = "Compare HSK levels, explore published vocabulary counts and choose a Chinese study starting point. Browse HSK 1–6 word lists and the shared HSK 7–9 advanced catalog.";
 export const metadata: Metadata = {
   title, description, alternates: { canonical: "/levels" },
-  openGraph: { title, description, url: "/levels", type: "website" },
+  openGraph: { title, description, url: "/levels", siteName, type: "website" },
   twitter: { card: "summary_large_image", title, description },
 };
 
@@ -85,7 +86,7 @@ export default function LevelsPage() {
               <tbody>{entries.map((entry) => <tr key={entry.level}><th scope="row">HSK {entry.level === 7 ? "7–9" : entry.level}</th><td>{formatCount(entry.status.wordCount)}</td><td>{entry.focus}</td><td><Link href={`/vocabulary/${entry.level}`} aria-label={`Open HSK ${entry.level === 7 ? "7–9" : entry.level} word list`}>Open list <span aria-hidden="true">→</span></Link></td></tr>)}</tbody>
             </table>
           </div>
-          <p className={styles.tableHint}>On a small screen, swipe the comparison table to see all columns.</p><p className={styles.sourceLink}>Preparing for an exam? <Link href="/hsk-3-0">Read the HSK 3.0 exam and syllabus guide →</Link></p>
+          <p className={styles.tableHint}>On a small screen, swipe the comparison table to see all columns.</p><p className={styles.sourceLink}>The 2025 exam syllabus adds 200 entries at HSK 2, for 500 in total including HSK 1. <Link href="/hsk-3-0#word-counts-title" prefetch={false}>Compare new and cumulative syllabus counts →</Link></p>
         </section>
 
         <section id="choose-level" className={styles.section} aria-labelledby="choose-heading">

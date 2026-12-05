@@ -11,16 +11,20 @@ import {HomeTools,HomeSkills,HomeGuides,HomeMockExams} from "./components/home-d
 import {FREE_MOCK_COUNT,TOTAL_MOCK_COUNT,EXTRA_MOCK_COUNT,MOCK_LEVEL_RANGE} from "@/lib/formal-exams/offer";
 import {cumulativeWordCounts} from "@/lib/home/discovery";
 import { matchedWordExample } from "@/lib/learning/word-example-editorial";
+import { siteIdentitySchema, siteName } from "@/lib/site-identity";
 import {
   getHsk3LevelPreview,
   getHsk3LevelStatuses,
   formalWordAudioUrlByContentId,
 } from "@/lib/content/level-status";
 
+const title = "HSKKit — Build Your HSK Vocabulary";
+const description = "Build your HSK vocabulary with 11,000 words, daily practice and spaced review. Start learning free, with pinyin and English meanings.";
 export const metadata: Metadata = {
-  title: "HSKKit — Build Your HSK Vocabulary",
-  description: "Build your HSK vocabulary with 11,000 words, daily practice and spaced review. Start learning free, with pinyin and English meanings.",
+  title,
+  description,
   alternates: { canonical: "/" },
+  openGraph: { title, description, url: "/", siteName, type: "website", images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "HSKKit" }] },
 };
 
 
@@ -89,6 +93,7 @@ export default function HomePage() {
   };
 
   return <><SiteHeader/><main className="home-main mx-auto w-full max-w-[1204px] flex-1 px-5 sm:px-8">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteIdentitySchema) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
 
     <section className="home-hero" aria-labelledby="home-title">

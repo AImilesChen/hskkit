@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { StudyPage } from "../../components/study-shell";
 import { getHsk3LevelStatus } from "@/lib/content/level-status";
+import { siteName } from "@/lib/site-identity";
 import { VocabularyCatalog } from "./vocabulary-catalog";
 import { VocabularyLevelNavigation } from "./vocabulary-level-navigation";
 import { Hsk1VocabularyIntro, Hsk1VocabularyGuide } from "./hsk1-vocabulary-guide";
@@ -59,42 +60,42 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `HSK 1 Vocabulary List: ${status.wordCount} Words with Pinyin — HSKKit`,
     description: `Learn ${status.wordCount} HSK 1 words with pinyin, English meanings and available audio. Browse the 2025 syllabus list, explore topic examples and practise with free flashcards.`,
     alternates: { canonical: "/vocabulary/1" },
-    openGraph: { title: `HSK 1 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Explore beginner Chinese vocabulary, topic examples and a practical study guide.", url: "/vocabulary/1", type: "website" },
+    openGraph: { siteName, title: `HSK 1 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Explore beginner Chinese vocabulary, topic examples and a practical study guide.", url: "/vocabulary/1", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 1 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Browse the word list, read the study guide and practise with quick flashcards." },
   };
   if (level === 2) return {
     title: `HSK 2 Vocabulary List: ${status.wordCount} Words with Pinyin — HSKKit`,
     description: `Explore ${status.wordCount} HSK 2 entries with pinyin, English meanings and available audio. Build on HSK 1 with topic words, comparison examples and free flashcards.`,
     alternates: { canonical: "/vocabulary/2" },
-    openGraph: { title: `HSK 2 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Connect HSK 2 words with transport, ordering, interests and everyday comparisons.", url: "/vocabulary/2", type: "website" },
+    openGraph: { siteName, title: `HSK 2 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Connect HSK 2 words with transport, ordering, interests and everyday comparisons.", url: "/vocabulary/2", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 2 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Explore level-specific topic words, worked examples and quick flashcards." },
   };
   if (level === 3) return {
     title: `HSK 3 Vocabulary List: ${status.wordCount} Words with Pinyin — HSKKit`,
     description: `Explore ${status.wordCount} HSK 3 entries with pinyin, English meanings and available audio. Learn topic words for travel, study and work, with sentence practice and free flashcards.`,
     alternates: { canonical: "/vocabulary/3" },
-    openGraph: { title: `HSK 3 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Build connected Chinese sentences with HSK 3 topic words, a study guide and a worked weekend-plan example.", url: "/vocabulary/3", type: "website" },
+    openGraph: { siteName, title: `HSK 3 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Build connected Chinese sentences with HSK 3 topic words, a study guide and a worked weekend-plan example.", url: "/vocabulary/3", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 3 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Browse the level-specific word list, study everyday situations and practise with quick flashcards." },
   };
   if (level === 4) return {
     title: `HSK 4 Vocabulary List: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin — HSKKit`,
     description: `Explore ${status.wordCount.toLocaleString("en-US")} HSK 4 entries with pinyin, meanings and available audio. Study topic words, explain ideas in sentences and practise with free flashcards.`,
     alternates: { canonical: "/vocabulary/4" },
-    openGraph: { title: `HSK 4 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Explore words for plans, opinions and experiences, with a practical study guide and sentence example.", url: "/vocabulary/4", type: "website" },
+    openGraph: { siteName, title: `HSK 4 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Explore words for plans, opinions and experiences, with a practical study guide and sentence example.", url: "/vocabulary/4", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 4 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Browse the level-specific word list, study useful word groups and practise with quick flashcards." },
   };
   if (level === 5) return {
     title: `HSK 5 Vocabulary List: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin — HSKKit`,
     description: `Explore ${status.wordCount.toLocaleString("en-US")} HSK 5 entries with pinyin and English meanings. Study topic words, a sentence example and a practical guide, then review with free flashcards.`,
     alternates: { canonical: "/vocabulary/5" },
-    openGraph: { title: `HSK 5 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Study vocabulary for analysis, viewpoints and wider topics, with a practical guide and worked sentence.", url: "/vocabulary/5", type: "website" },
+    openGraph: { siteName, title: `HSK 5 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Study vocabulary for analysis, viewpoints and wider topics, with a practical guide and worked sentence.", url: "/vocabulary/5", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 5 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Browse the level-specific list, explore related words and practise recall with quick flashcards." },
   };
   if (level === 6) return {
     title: `HSK 6 Vocabulary List: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin — HSKKit`,
     description: `Explore ${status.wordCount.toLocaleString("en-US")} HSK 6 entries with pinyin and meanings. Study viewpoints, written Chinese and topic words, with a sentence guide and free flashcards.`,
     alternates: { canonical: "/vocabulary/6" },
-    openGraph: { title: `HSK 6 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Connect HSK 6 vocabulary with viewpoints, narrative and written or spoken expression, using a practical study guide.", url: "/vocabulary/6", type: "website" },
+    openGraph: { siteName, title: `HSK 6 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Connect HSK 6 vocabulary with viewpoints, narrative and written or spoken expression, using a practical study guide.", url: "/vocabulary/6", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 6 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Browse the word list, explore topic groups and practise recall with quick flashcards." },
   };
   if (level === 7) return {
@@ -102,7 +103,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: `Explore ${status.wordCount.toLocaleString("en-US")} HSK 7–9 entries with pinyin and meanings. Study argument, negotiation and idioms with topic words, a practical guide and free flashcards.`,
     alternates: { canonical: "/vocabulary/7" },
     robots: requestedLevel >= 8 ? { index: false, follow: true } : undefined,
-    openGraph: { title: `HSK 7–9 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Explore the combined HSK 7–9 vocabulary band, with topic groups, a study guide and a worked sentence.", url: "/vocabulary/7", type: "website" },
+    openGraph: { siteName, title: `HSK 7–9 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Explore the combined HSK 7–9 vocabulary band, with topic groups, a study guide and a worked sentence.", url: "/vocabulary/7", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 7–9 Vocabulary: ${status.wordCount.toLocaleString("en-US")} Words with Pinyin`, description: "Read the advanced-band word list, compare expressions in context and practise with quick flashcards." },
   };
   return {

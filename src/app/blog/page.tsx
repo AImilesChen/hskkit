@@ -3,13 +3,14 @@ import Link from "next/link";
 import { StudyPage } from "@/app/components/study-shell";
 import { BLOG_CATEGORIES, normalizePublicBlogQuery } from "@/lib/blog/domain";
 import { blogMediaUrl, listPublishedBlogPosts } from "@/lib/blog/repository";
+import { siteName } from "@/lib/site-identity";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "HSK 3.0 Study Guides and Learning Tips | HSKKit Blog",
   description: "Practical HSK 3.0 study guides for vocabulary, grammar, reading, listening, review, and exam preparation.",
   alternates: { canonical: "/blog" },
-  openGraph: { title: "HSKKit Blog — practical HSK 3.0 study guides", description: "Useful level-aware HSK learning guides connected to real vocabulary, practice, and review tools.", url: "/blog", type: "website" },
+  openGraph: { title: "HSKKit Blog — practical HSK 3.0 study guides", description: "Useful level-aware HSK learning guides connected to real vocabulary, practice, and review tools.", url: "/blog", siteName, type: "website", images: ["/og-image.png"] },
 };
 
 const dateLabel = (value?: string) => value ? new Date(value).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" }) : "";

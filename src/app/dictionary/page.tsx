@@ -4,14 +4,18 @@ import { DictionarySearch, type CatalogResponse } from "../components/dictionary
 import { StudyPage } from "../components/study-shell";
 import { characterIndexFacets, characterIndexMetadata } from "@/lib/dictionary/character-index";
 import { formalWordAudioUrlByContentId, getHsk3LevelPreview, getHsk3LevelStatus, getHsk3LevelStatuses } from "@/lib/content/level-status";
+import { siteName } from "@/lib/site-identity";
 
 const publishedWordCount = getHsk3LevelStatuses().filter((level) => level.level <= 7).reduce((total, level) => total + level.wordCount, 0);
 const publishedCharacterCount = characterIndexMetadata.characterCount;
 
+const title = "Chinese-English Dictionary with Pinyin & HSK Levels — HSKKit";
+const description = `Search ${publishedWordCount.toLocaleString("en-US")} HSK words by Hanzi, pinyin or English. Explore meanings, pronunciation, HSK levels and ${publishedCharacterCount.toLocaleString("en-US")} characters by radical and strokes.`;
 export const metadata: Metadata = {
-  title: "Chinese-English Dictionary with Pinyin & HSK Levels — HSKKit",
-  description: `Search ${publishedWordCount.toLocaleString("en-US")} HSK words by Hanzi, pinyin or English. Explore meanings, pronunciation, HSK levels and ${publishedCharacterCount.toLocaleString("en-US")} characters by radical and strokes.`,
+  title,
+  description,
   alternates: { canonical: "/dictionary" },
+  openGraph: { title, description, url: "/dictionary", siteName, type: "website", images: ["/og-image.png"] },
 };
 
 export default function DictionaryPage() {

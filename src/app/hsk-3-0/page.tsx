@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StudyPage } from "../components/study-shell";
+import { siteName } from "@/lib/site-identity";
 
 const notice = "https://old.chinesetest.cn/gonewcontent.do?flag=kdnew&id=51336883";
 const syllabus = "https://www.chinesetest.cn/syllabus";
@@ -8,20 +9,20 @@ const syllabusPdf = "https://hsk.cn-bj.ufileos.com/3.0/%E6%96%B0%E7%89%88HSK%E8%
 const officialHsk = "https://www.chinesetest.cn/HSK";
 
 const examWordCounts = [
-  { level: "HSK 1", words: "300", note: "First foundation level" },
-  { level: "HSK 2", words: "500", note: "Includes Level 1" },
-  { level: "HSK 3", words: "1,000", note: "End of the elementary band" },
-  { level: "HSK 4", words: "2,000", note: "Start of the intermediate band" },
-  { level: "HSK 5", words: "3,600", note: "Includes Levels 1–4" },
-  { level: "HSK 6", words: "5,400", note: "End of the intermediate band" },
-  { level: "HSK 7–9", words: "11,000", note: "One shared advanced band" },
+  { level: "HSK 1", added: 300, cumulative: 300 },
+  { level: "HSK 2", added: 200, cumulative: 500 },
+  { level: "HSK 3", added: 500, cumulative: 1000 },
+  { level: "HSK 4", added: 1000, cumulative: 2000 },
+  { level: "HSK 5", added: 1600, cumulative: 3600 },
+  { level: "HSK 6", added: 1800, cumulative: 5400 },
+  { level: "HSK 7–9", added: 5600, cumulative: 11000 },
 ] as const;
 
 export const metadata: Metadata = {
   title: "HSK 3.0 Guide (2026): Exam Date, Syllabus & Word Counts | HSKKit",
   description: "See the HSK 3.0 exam date, official 2025 syllabus and vocabulary counts. Study HSKKit's 2025-aligned HSK 1–6 and unified Advanced 7–9 vocabulary lists.",
   alternates: { canonical: "/hsk-3-0" },
-  openGraph: { title: "HSK 3.0 Guide (2026): Exam Date, Syllabus & Word Counts", description: "Official exam word counts, syllabus scope and a clear route to the right study material.", url: "https://hskkit.com/hsk-3-0", type: "article" },
+  openGraph: { title: "HSK 3.0 Guide (2026): Exam Date, Syllabus & Word Counts", description: "Official exam word counts, syllabus scope and a clear route to the right study material.", url: "https://hskkit.com/hsk-3-0", siteName, type: "article" },
 };
 
 const faqs = [
@@ -87,19 +88,28 @@ export default function Hsk30Page() {
         <section aria-labelledby="word-counts-title" className="mt-16">
           <p className="text-sm font-bold uppercase tracking-[0.14em] text-blue-700">Official exam vocabulary</p>
           <h2 id="word-counts-title" className="mt-2 text-3xl font-bold tracking-tight">HSK 3.0 vocabulary counts by level</h2>
-          <p className="mt-4 max-w-[78ch] leading-7 text-slate-700">The 2025 HSK 3.0 exam syllabus numbers its vocabulary entries by level. These totals are <strong>cumulative</strong>: a higher level includes entries from lower levels. Levels 7–9 share one advanced vocabulary band.</p>
+          <p className="mt-4 max-w-[78ch] leading-7 text-slate-700">The 2025 HSK 3.0 exam syllabus distinguishes the words added at each level from the cumulative total. For example, <strong>HSK 2 adds 200 entries, for 500 in total including the 300 in HSK 1.</strong> Levels 7–9 share one advanced vocabulary band.</p>
           <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(290px,.6fr)]">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <table className="w-full border-collapse text-left text-sm sm:text-base">
-                <caption className="sr-only">Cumulative vocabulary entries in the official 2025 HSK 3.0 exam syllabus</caption>
-                <thead className="bg-slate-950 text-white"><tr><th scope="col" className="px-4 py-3 font-semibold sm:px-5">Exam level</th><th scope="col" className="px-4 py-3 text-right font-semibold sm:px-5">Cumulative entries</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">{examWordCounts.map(({ level, words, note }) => <tr key={level} className="even:bg-slate-50"><th scope="row" className="px-4 py-3 font-semibold text-slate-950 sm:px-5">{level}<span className="ml-3 hidden text-sm font-normal text-slate-500 sm:inline">{note}</span></th><td className="px-4 py-3 text-right font-bold tabular-nums text-blue-700 sm:px-5">{words}</td></tr>)}</tbody>
+                <caption className="sr-only">New and cumulative vocabulary entries in the official 2025 HSK 3.0 exam syllabus</caption>
+                <thead className="bg-slate-950 text-white"><tr><th scope="col" className="px-4 py-3 font-semibold sm:px-5">Exam level</th><th scope="col" className="px-4 py-3 text-right font-semibold sm:px-5">New entries</th><th scope="col" className="px-4 py-3 text-right font-semibold sm:px-5">Cumulative total</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {examWordCounts.map(({ level, added, cumulative }) => (
+                    <tr key={level} className="even:bg-slate-50">
+                      <th scope="row" className="px-4 py-3 font-semibold text-slate-950 sm:px-5">{level}</th>
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-700 sm:px-5">{added.toLocaleString("en-US")}</td>
+                      <td className="px-4 py-3 text-right font-bold tabular-nums text-blue-700 sm:px-5">{cumulative.toLocaleString("en-US")}</td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
             <aside className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
               <h3 className="text-lg font-bold text-slate-950">Why do other HSK 3.0 lists show different counts?</h3>
-              <p className="mt-3 text-sm leading-7 text-slate-700">Some older lists use a different standard and show different counts. HSKKit&apos;s <strong>2025 examination syllabus</strong> lists contain 300, 200, 500, 1,000, 1,600 and 1,800 distinct words at Levels 1–6, plus 5,600 in the unified Advanced 7–9 band. The official cumulative total is 11,000.</p>
-              <Link className="mt-4 inline-flex font-semibold text-blue-700 hover:underline" href="/levels">View HSKKit&apos;s level-labelled study catalog →</Link>
+              <p className="mt-3 text-sm leading-7 text-slate-700">Older lists can follow a different syllabus. Even lists based on the same syllabus may show different totals if one counts only the words introduced at that level and the other includes earlier levels. HSKKit&apos;s study lists group entries by the level where they first appear.</p>
+              <Link className="mt-4 inline-flex font-semibold text-blue-700 hover:underline" href="/levels#compare-levels" prefetch={false}>Compare the HSKKit study levels →</Link>
+              <Link className="mt-3 block font-semibold text-blue-700 hover:underline" href="/vocabulary/1" prefetch={false}>Open the HSK 1 vocabulary list →</Link>
             </aside>
           </div>
           <p className="mt-4 text-sm leading-6 text-slate-600">Source: numbered vocabulary section of the <a className="font-semibold text-blue-700 underline" href={syllabusPdf}>official HSK 3.0 examination syllabus (PDF)</a>. For the exact entries and any updates, use the provider&apos;s syllabus.</p>

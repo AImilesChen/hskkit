@@ -5,6 +5,7 @@ import { PlausibleAnalytics } from "./components/plausible-analytics";
 import { CookieConsent } from "./components/cookie-consent";
 import { FeedbackWidget } from "./components/feedback-widget";
 import { LearningEngagementTracker } from "./components/learning-engagement-tracker";
+import { siteName } from "@/lib/site-identity";
 import "./globals.css";
 
 const PLAUSIBLE_DOMAIN = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN || "hskkit.com";
@@ -49,7 +50,7 @@ export const metadata: Metadata = {
     description:
       "Free HSK vocabulary lists, sample tests, and level guides for Chinese learners. Take the self-check and start studying today.",
     url: "https://hskkit.com",
-    siteName: "HSKKit",
+    siteName,
     type: "website",
     images: [{
       url: "/og-image.png",

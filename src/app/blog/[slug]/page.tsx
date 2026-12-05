@@ -7,6 +7,7 @@ import { estimateReadingMinutes, extractBlogFaqs, extractBlogHeadings, markdownT
 import { blogLearningActions, recommendedBlogLearningAction } from "@/lib/blog/learning-actions";
 import { blogMediaUrl, getPublishedBlogPostBySlug, listRelatedBlogPosts } from "@/lib/blog/repository";
 import { guideNextSteps } from "@/lib/guides/catalog";
+import { siteName, siteOrganization } from "@/lib/site-identity";
 import BlogActionLink from "../blog-action-link";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${post.title} | HSKKit Blog`,
     description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: { title: post.title, description: post.excerpt, url: `/blog/${post.slug}`, type: "article", publishedTime: post.publishedAt, modifiedTime: post.updatedAt, images: [{ url: image, alt: post.featuredImageAlt || post.title }] },
+    openGraph: { title: post.title, description: post.excerpt, url: `/blog/${post.slug}`, siteName, type: "article", publishedTime: post.publishedAt, modifiedTime: post.updatedAt, images: [{ url: image, alt: post.featuredImageAlt || post.title }] },
     twitter: { card: "summary_large_image", title: post.title, description: post.excerpt, images: [image] },
   };
 }
@@ -46,7 +47,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
   const blogPosting = {
     "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.excerpt,
     datePublished: post.publishedAt, dateModified: post.updatedAt, mainEntityOfPage: articleUrl, url: articleUrl,
-    author: { "@type": "Organization", name: "HSKKit Editorial" }, publisher: { "@type": "Organization", name: "HSKKit", url: "https://hskkit.com" },
+    author: { "@type": "Organization", name: "HSKKit Editorial" }, publisher: siteOrganization,
     image: post.featuredImageKey ? absolute(blogMediaUrl(post.featuredImageKey)) : absolute("/og-image.png"),
     articleSection: post.category, about: levelName,
   };
