@@ -93,6 +93,7 @@ module.exports = { prepare, filesUnder, MAX_ASSET_FILES, MAX_WORD_BYTES, MAX_CHA
 if (require.main === module) {
   const root=path.resolve(__dirname, '..'), verify=process.argv.includes('--verify');
   console.log(JSON.stringify(prepare(root,{verify})));
+  console.log(JSON.stringify(require('./prepare-public-page-delivery.cjs').preparePublicPageDelivery(root,{verify})));
   require('./prepare-anonymous-login-assets.cjs').prepareLogin(root,{verify})
     .then(report=>console.log(JSON.stringify(report))).catch(error=>{console.error(error);process.exitCode=1;});
 }

@@ -48,6 +48,8 @@ jobs:
           name: retained-word-verification
           path: |
             .open-next/public-word-assets.json
+            .open-next/public-page-delivery.json
+            .open-next/public-page-delivery-rules.json
             .open-next/public-word-manifest-compact.json
             .open-next/worker-size-check.json
             .open-next/retained-word-runtime.log

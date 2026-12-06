@@ -6,6 +6,7 @@ process.chdir(S);process.env.WRANGLER_SEND_METRICS='false';process.env.WRANGLER_
 // discovery or local binding startup inside the production job environment.
 for(const key of ['CLOUDFLARE_API_TOKEN','CLOUDFLARE_API_KEY','CF_API_TOKEN','CF_API_KEY','CLOUDFLARE_ACCOUNT_ID'])delete process.env[key];
 const {unstable_startWorker}=require('wrangler');
+const {publicDocumentPath}=require('../src/lib/runtime/public-page-delivery.ts');
 const common={compatibilityDate:'2026-05-24',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],sendMetrics:false,envFiles:[],dev:{remote:false,persist:path.join(T,'state'),server:{port:0},inspector:{hostname:'127.0.0.1',port:0},watch:false,liveReload:false,logLevel:'info'}};
 const checkStarted=Date.now();
 const wordRoutes=['/word/hsk2025.word.l1.0102.v1','/word/hsk2025.word.l1.0102.v1/practice','/word/hsk2025.word.l4.1763.v1','/word/hsk2025.word.l6.3727.v1','/word/hsk2025.word.l7.09094.v1/practice','/word/xue-xi'];
@@ -13,6 +14,7 @@ const legacyDetailRoutes=['/word/hsk3.word.l1.0035.v1','/word/hsk3.word.l2.0563.
 const characterRoutes=['/character/学','/character/半','/character/爱','/character/餐'];
 const studyRoutes=Array.from({length:7},(_,i)=>`/vocabulary/${i+1}`);
 const assetRoutes=[...wordRoutes,...legacyDetailRoutes,...characterRoutes,...studyRoutes];
+const nativeDocumentRoutes=['/','/dictionary','/levels','/hsk-3-0','/vocabulary/1','/vocabulary/7',wordRoutes[0],legacyDetailRoutes[0],'/character/学'];
 const progress=message=>console.log(`cache-check (${Math.round((Date.now()-checkStarted)/1000)}s): ${message}`);
 async function bounded(label,promise,ms=30000){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(`Local verification timed out: ${label}`)),ms);})]);}finally{clearTimeout(timer);}}
 const workerAddresses=new WeakMap();
@@ -66,6 +68,11 @@ async function discard(response){if(response.body)await bounded('drain response 
  // prepare-public-word-assets --verify. The runtime probe needs only the exact
  // selected built entries, avoiding a second hash of the entire media library.
  const probeAssets=path.join(T,'assets'),fixtureBuild=fs.readFileSync(path.join(S,'.next/BUILD_ID'),'utf8').trim();
+ for(const relative of ['_headers',...nativeDocumentRoutes.map(route=>publicDocumentPath(route).slice(1)+'.html')]) {
+  const target=path.join(probeAssets,relative);
+  fs.mkdirSync(path.dirname(target),{recursive:true});
+  fs.copyFileSync(path.join(root,'assets',relative),target);
+ }
  for(const route of assetRoutes){const relative=`cdn-cgi/_next_cache/${fixtureBuild}${route}.cache`,target=path.join(probeAssets,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,'assets',relative),target);}
  for(const relative of [`cdn-cgi/_next_cache/${fixtureBuild}/index.cache`,...Array.from({length:5},(_,i)=>`cdn-cgi/_hskkit_login/${fixtureBuild}/${i}.json`)]) { const target=path.join(probeAssets,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,'assets',relative),target); }
  for(const relative of ['formal-media/course-chinese-1-b-v1/index.coursedoc','formal-media/course-chinese-2-b-v1/index.coursedoc','formal-media/course-chinese-2-c-v1/paper-data.json']){const file=path.join(probeAssets,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'LOCAL PRIVATE GUARD FIXTURE');}
@@ -88,6 +95,22 @@ async function discard(response){if(response.body)await bounded('drain response 
  const worker=await unstable_startWorker({...common,name:'hskkit-local-cache-check',config:localConfig,entrypoint:path.join(T,'bundle/worker.cache-probe.js'),build:{bundle:false},assets:probeAssets});
  const checks=[];
  try{
+  for(const route of nativeDocumentRoutes) {
+   const rewriteTarget=publicDocumentPath(route);
+   const r=await checkedFetch(worker,'http://localhost'+rewriteTarget);
+   assert.equal(r.status,200,route);
+   assert.equal(r.headers.get('x-hskkit-public-document'),'1',route);
+   assert.equal(r.headers.get('x-local-next-dispatched'),null,route);
+   assert.match(r.headers.get('content-type'),/text\/html/);
+   assert.match(r.headers.get('cache-control'),/private.*no-store/);
+   assert.deepEqual(Buffer.from(await r.arrayBuffer()),fs.readFileSync(path.join(probeAssets,rewriteTarget.slice(1)+'.html')));
+   checks.push({route,status:200,delivery:'native-static-asset',exactBuiltBytes:true});
+  }
+  const missingDocument=await checkedFetch(worker,'http://localhost'+publicDocumentPath('/word/hsk3.word.l7.1831.v1'));
+  assert.equal(missingDocument.status,404);assert.match(missingDocument.headers.get('x-robots-tag'),/noindex/);
+  assert.equal(await missingDocument.text(),fs.readFileSync(path.join(S,'.next/server/app/_not-found.html'),'utf8'));
+  const deniedDocument=await checkedFetch(worker,'http://localhost/_hskkit-public/denied');
+  assert.equal(deniedDocument.status,404);await discard(deniedDocument);
   for(const [index,query] of ['',...['L2FjY291bnQ','L3RvZGF5','L3N0YXJ0','L3Jldmlldw'].map(v=>`?returnTo=v1.${v}`)].entries()) {
    const snapshot=JSON.parse(fs.readFileSync(path.join(root,`assets/cdn-cgi/_hskkit_login/${fixtureBuild}/${index}.json`),'utf8'));
    const r=await checkedFetch(worker,'http://localhost/login'+query);

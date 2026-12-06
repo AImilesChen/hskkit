@@ -268,6 +268,8 @@ jobs:
           path: |
             ${{ runner.temp }}/cost-cache-audit.json
             .open-next/public-word-assets.json
+            .open-next/public-page-delivery.json
+            .open-next/public-page-delivery-rules.json
             .open-next/public-word-ui-preservation.json
             .open-next/public-word-manifest-compact.json
             .open-next/worker-size-check.json

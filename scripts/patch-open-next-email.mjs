@@ -8,10 +8,21 @@ const middlewareManifestLookup = "getMiddlewareManifest(){return this.minimalMod
 const middlewareManifestDisabled = "getMiddlewareManifest(){return null}";
 
 const source = await readFile(workerPath, "utf8");
+const deliveryMarker = "/* hskkit-public-document-fallback */";
+if (!source.includes(deliveryMarker)) {
+  const anchor = "async fetch(request, env, ctx) {";
+  if (!source.includes(anchor)) throw new Error("Unexpected Worker template: document fallback insertion point missing");
+  const delivery = `${deliveryMarker}\nimport { restorePublicDocumentRequest } from "../src/lib/runtime/public-page-delivery.ts";\n`;
+  const fallback = `const restored = restorePublicDocumentRequest(request);
+        if (restored instanceof Response) return restored;
+        request = restored;`;
+  await writeFile(workerPath, delivery + source.replace(anchor, `${anchor}\n        ${fallback}`));
+}
+const workerWithDelivery = await readFile(workerPath, "utf8");
 const analyticsMarker = "/* hskkit-admin-analytics-rpc */";
-if (!source.includes(analyticsMarker)) {
+if (!workerWithDelivery.includes(analyticsMarker)) {
   const rpc = `${analyticsMarker}\nimport { WorkerEntrypoint as HskkitAnalyticsEntrypoint } from "cloudflare:workers";\nimport { refreshBoundAnalytics } from "../src/lib/admin/analytics-runtime.ts";\nexport class AdminAnalyticsSync extends HskkitAnalyticsEntrypoint { async refresh(days) { return refreshBoundAnalytics(this.env, days); } }\n`;
-  await writeFile(workerPath, rpc + source);
+  await writeFile(workerPath, rpc + workerWithDelivery);
 }
 if (!source.includes(marker)) {
   if (!source.includes("export default")) {

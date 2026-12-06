@@ -1,6 +1,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { prepare } = require('../scripts/prepare-public-word-assets.cjs');
+const { edgeRules, preparePublicPageDelivery } = require('../scripts/prepare-public-page-delivery.cjs');
+const { keepWorkerHeaders, publicDocumentPath, restorePublicDocumentRequest } = require('../src/lib/runtime/public-page-delivery.ts');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hskkit-word-assets-'));
   t.after(() => {
@@ -91,4 +93,67 @@ test('compacted runtime uses the full matching build proof and rejects stale pro
   assert.equal(prepare(root).wordAssets, 3);
   fs.writeFileSync(proof, JSON.stringify({ build: 'old-build', manifest }));
   assert.throws(() => prepare(root), /Stale full word-route proof/);
+});
+
+function deliveryFixture(t) {
+  const setup = fixture(t);
+  const { root, build } = setup;
+  const file = path.join(root, '.next/prerender-manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const route of ['dictionary', 'levels', 'hsk-3-0']) {
+    manifest.routes['/' + route] = { initialRevalidateSeconds: false };
+    fs.writeFileSync(path.join(root, '.open-next/cache', build, route + '.cache'),
+      JSON.stringify({ type: 'app', html: `<html lang="en"><body>HSKKit ${route}</body></html>`, rsc: 'existing Flight' }));
+  }
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return setup;
+}
+
+test('native delivery emits the original HTML and keeps practice and Flight on their existing routes', t => {
+  const { root, build, slug } = deliveryFixture(t);
+  const report = preparePublicPageDelivery(root);
+  assert.deepEqual(report.routeGroups, { guides: 11, wordDetails: 2, characters: 1 });
+  assert.equal(report.plannedR2Bytes, 0);
+  const assets = path.join(root, '.open-next/assets');
+  for (const route of ['/', '/dictionary', '/character/学', '/word/' + slug, '/word/hsk3.word.l4.0049.v1', '/vocabulary/1']) {
+    const cache = JSON.parse(fs.readFileSync(path.join(root, '.open-next/cache', build, (route === '/' ? 'index' : route.slice(1)) + '.cache')));
+    assert.deepEqual(fs.readFileSync(path.join(assets, publicDocumentPath(route).slice(1) + '.html')), Buffer.from(cache.html));
+  }
+  assert.equal(fs.existsSync(path.join(assets, publicDocumentPath('/word/' + slug + '/practice').slice(1) + '.html')), false);
+  assert.deepEqual(preparePublicPageDelivery(root, { verify: true }), report);
+  fs.writeFileSync(path.join(assets, publicDocumentPath('/levels').slice(1) + '.html'), 'altered');
+  assert.throws(() => preparePublicPageDelivery(root, { verify: true }), /Published HTML differs/);
+});
+
+test('native delivery rejects private responses and retains existing legacy redirects', t => {
+  const { root, build, slug } = deliveryFixture(t);
+  fs.writeFileSync(path.join(root, 'src/lib/content/legacy-word-redirects.json'), JSON.stringify({ ['/word/' + slug]: '/word/new' }));
+  const report = preparePublicPageDelivery(root);
+  assert.equal(report.routeGroups.wordDetails, 1);
+  const file = path.join(root, '.open-next/cache', build, 'levels.cache');
+  const original = JSON.parse(fs.readFileSync(file));
+  fs.writeFileSync(file, JSON.stringify({ ...original, meta: { headers: { 'Set-Cookie': 'session=fixture' } } }));
+  assert.throws(() => preparePublicPageDelivery(root), /Stateful or partial response/);
+});
+
+test('edge rewrites bypass stateful requests and fallback keeps canonical paths and status handling', () => {
+  const [guard, delivery] = edgeRules();
+  assert.equal(guard.action_parameters.uri.path.value, '/_hskkit-public/denied');
+  for (const name of keepWorkerHeaders) assert.ok(delivery.expression.includes(`names[*] wildcard "${name}"`));
+  for (const target of ['/', '/levels', '/word/unavailable', '/character/%E5%AD%A6']) {
+    const request = new Request('https://hskkit.com' + publicDocumentPath(target));
+    const restored = restorePublicDocumentRequest(request);
+    assert.equal(restored.url, 'https://hskkit.com' + target);
+  }
+  for (const [target, init] of [
+    ['/denied'], [publicDocumentPath('/account')], [publicDocumentPath('/levels') + '?preview=1'],
+    [publicDocumentPath('/levels'), { headers: { Cookie: 'session=fixture' } }],
+    [publicDocumentPath('/levels'), { headers: { RSC: '1' } }],
+    [publicDocumentPath('/levels'), { method: 'POST', body: 'fixture' }],
+  ]) {
+    const url = 'https://hskkit.com' + (target === '/denied' ? '/_hskkit-public' : '') + target;
+    assert.equal(restorePublicDocumentRequest(new Request(url, init)).status, 404);
+  }
+  const original = new Request('https://hskkit.com/vocabulary/1?mode=flashcards', { headers: { RSC: '1' } });
+  assert.equal(restorePublicDocumentRequest(original), original);
 });
