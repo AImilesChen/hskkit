@@ -1,0 +1,52 @@
+name: Restore the verified HSKKit presentation baseline
+on:
+  push:
+    branches: [ops/restore-hskkit-font-baseline-20261210]
+    paths: [.github/workflows/restore-font-baseline-20261210.yml]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Route traffic back to the preceding known-good Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.request
+          url = "https://api.cloudflare.com/client/v4/accounts/77bc392d46985cd3425691358f5e8a77/workers/scripts/hskkit/deployments"
+          before = "f3e20f2e-cbf4-45a2-88b7-67361c6c151b"
+          candidate = "9142f93a-51d5-42c1-be82-23c7c8e84bf7"
+
+          def call(payload=None):
+              req = urllib.request.Request(url, method="POST" if payload is not None else "GET",
+                  data=json.dumps(payload).encode() if payload is not None else None,
+                  headers={"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"], "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      result = json.load(response)
+              except urllib.error.HTTPError as error:
+                  body = json.load(error)
+                  raise SystemExit(f"Cloudflare HTTP {error.code}: {body.get('errors', [])}") from None
+              if not result.get("success"):
+                  raise SystemExit("Cloudflare did not accept the request")
+              return result["result"]
+
+          def versions(deployment):
+              return [(entry["version_id"], entry["percentage"]) for entry in deployment["versions"]]
+
+          deployments = call()["deployments"]
+          active = versions(deployments[0])
+          if active == [(before, 100)]:
+              print("Previous font baseline is already active")
+          elif active == [(candidate, 100)] and any(versions(item) == [(before, 100)] for item in deployments[1:]):
+              restored = call({"strategy": "percentage", "versions": [{"version_id": before, "percentage": 100}],
+                               "annotations": {"workers/message": "Restore verified Inter font bytes before public tool rollout"}})
+              if versions(restored) != [(before, 100)]:
+                  raise SystemExit("Returned deployment does not match the intended rollback")
+              print("Previous production Worker restored at 100%:", before)
+          else:
+              raise SystemExit(f"Unexpected active deployment {active}; no change applied")
+          PY
