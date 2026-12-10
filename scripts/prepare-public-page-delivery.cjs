@@ -5,7 +5,7 @@ const path = require('node:path');
 const { wordBuildRoutes } = require('./word-build-routes.cjs');
 const {
   keepWorkerHeaders, publicDocumentPath, publicDocumentPrefix, publicDocumentRoute,
-  publicDocumentSuffix, publicGuidePaths, publicStudyPaths,
+  publicDocumentSuffix, publicGuidePaths, publicStudyPaths, publicToolPaths, publicDocumentCampaignParameters,
 } = require('../src/lib/runtime/public-page-delivery.ts');
 
 const HEADER_BLOCK = `${publicDocumentPrefix}/*
@@ -21,13 +21,21 @@ function edgeRules() {
   const namespace = `starts_with(lower(${decoded}), "${publicDocumentPrefix}/")`;
   const canonicalPaths = [...publicStudyPaths, ...publicGuidePaths].map(value => JSON.stringify(value)).join(' ');
   const routeGroups = `(${uri} in {${canonicalPaths}} or starts_with(${uri}, "/word/") or starts_with(${uri}, "/character/"))`;
-  const conditions = [
-    host, 'http.request.method in {"GET" "HEAD"}', 'http.request.uri.query eq ""',
-    routeGroups, 'not (http.request.uri.path wildcard "/word/*/*" or http.request.uri.path wildcard "/character/*/*")',
+  const toolPaths = `${uri} in {${publicToolPaths.map(value => JSON.stringify(value)).join(' ')}}`;
+  const campaignNames = `http.request.uri.args.names[*] in {${publicDocumentCampaignParameters.map(value => JSON.stringify(value)).join(' ')}}`;
+  const eligibleHeaders = [
     'not (ends_with(http.request.uri.path, "/") and http.request.uri.path ne "/")',
     'not lower(http.user_agent) contains "mj12bot"', 'not http.request.headers.truncated',
     ...keepWorkerHeaders.map(name => `not any(http.request.headers.names[*] wildcard "${name}")`),
   ];
+  const exactDetails = 'not (http.request.uri.path wildcard "/word/*/*" or http.request.uri.path wildcard "/character/*/*")';
+  const documentRule = (ref, description, query, routes, other = []) => ({
+    ref,
+    description,
+    expression: `(${[host, 'http.request.method in {"GET" "HEAD"}', query, routes, ...other, ...eligibleHeaders].join(' and ')})`,
+    action: 'rewrite',
+    action_parameters: { uri: { path: { expression: `concat("${publicDocumentPrefix}", ${uri}, "${publicDocumentSuffix}")` } } },
+  });
   return [
     {
       ref: 'hskkit_public_document_namespace',
@@ -36,13 +44,12 @@ function edgeRules() {
       action: 'rewrite',
       action_parameters: { uri: { path: { value: `${publicDocumentPrefix}/denied` } } },
     },
-    {
-      ref: 'hskkit_public_document_delivery',
-      expression: `(${conditions.join(' and ')})`,
-      description: 'HSKKit: deliver immutable anonymous HTML before invoking the Worker',
-      action: 'rewrite',
-      action_parameters: { uri: { path: { expression: `concat("${publicDocumentPrefix}", ${uri}, "${publicDocumentSuffix}")` } } },
-    },
+    documentRule('hskkit_public_document_delivery', 'HSKKit: deliver immutable anonymous HTML before invoking the Worker',
+      'http.request.uri.query eq ""', routeGroups, [exactDetails]),
+    documentRule('hskkit_public_tool_delivery', 'HSKKit: deliver anonymous public tool HTML',
+      'http.request.uri.query eq ""', toolPaths),
+    documentRule('hskkit_public_campaign_delivery', 'HSKKit: deliver public HTML with campaign parameters',
+      `any(${campaignNames}) and all(${campaignNames})`, `(${routeGroups} or ${toolPaths})`, [exactDetails]),
   ];
 }
 
@@ -62,6 +69,7 @@ function preparePublicPageDelivery(root, { verify = false } = {}) {
   const redirects = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/content/legacy-word-redirects.json'), 'utf8'));
   const routeGroups = {
     guides: [...publicStudyPaths, ...publicGuidePaths],
+    tools: publicToolPaths,
     wordDetails: [...pairedSlugs, ...legacyDetails].map(slug => `/word/${slug}`),
     characters: characters.map(hanzi => `/character/${hanzi}`),
   };

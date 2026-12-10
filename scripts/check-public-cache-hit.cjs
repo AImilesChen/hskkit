@@ -6,7 +6,7 @@ process.chdir(S);process.env.WRANGLER_SEND_METRICS='false';process.env.WRANGLER_
 // discovery or local binding startup inside the production job environment.
 for(const key of ['CLOUDFLARE_API_TOKEN','CLOUDFLARE_API_KEY','CF_API_TOKEN','CF_API_KEY','CLOUDFLARE_ACCOUNT_ID'])delete process.env[key];
 const {unstable_startWorker}=require('wrangler');
-const {publicDocumentPath}=require('../src/lib/runtime/public-page-delivery.ts');
+const {publicDocumentPath,publicToolPaths}=require('../src/lib/runtime/public-page-delivery.ts');
 const common={compatibilityDate:'2026-05-24',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],sendMetrics:false,envFiles:[],dev:{remote:false,persist:path.join(T,'state'),server:{port:0},inspector:{hostname:'127.0.0.1',port:0},watch:false,liveReload:false,logLevel:'info'}};
 const checkStarted=Date.now();
 const wordRoutes=['/word/hsk2025.word.l1.0102.v1','/word/hsk2025.word.l1.0102.v1/practice','/word/hsk2025.word.l4.1763.v1','/word/hsk2025.word.l6.3727.v1','/word/hsk2025.word.l7.09094.v1/practice','/word/xue-xi'];
@@ -14,7 +14,7 @@ const legacyDetailRoutes=['/word/hsk3.word.l1.0035.v1','/word/hsk3.word.l2.0563.
 const characterRoutes=['/character/学','/character/半','/character/爱','/character/餐'];
 const studyRoutes=Array.from({length:7},(_,i)=>`/vocabulary/${i+1}`);
 const assetRoutes=[...wordRoutes,...legacyDetailRoutes,...characterRoutes,...studyRoutes];
-const nativeDocumentRoutes=['/','/dictionary','/levels','/hsk-3-0','/vocabulary/1','/vocabulary/7',wordRoutes[0],legacyDetailRoutes[0],'/character/学'];
+const nativeDocumentRoutes=['/','/dictionary','/levels','/hsk-3-0','/vocabulary/1','/vocabulary/7',wordRoutes[0],legacyDetailRoutes[0],'/character/学',...publicToolPaths];
 const progress=message=>console.log(`cache-check (${Math.round((Date.now()-checkStarted)/1000)}s): ${message}`);
 async function bounded(label,promise,ms=30000){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(`Local verification timed out: ${label}`)),ms);})]);}finally{clearTimeout(timer);}}
 const workerAddresses=new WeakMap();
@@ -106,6 +106,14 @@ async function discard(response){if(response.body)await bounded('drain response 
    assert.deepEqual(Buffer.from(await r.arrayBuffer()),fs.readFileSync(path.join(probeAssets,rewriteTarget.slice(1)+'.html')));
    checks.push({route,status:200,delivery:'native-static-asset',exactBuiltBytes:true});
   }
+  const campaignRoute=publicToolPaths[0];
+  const campaignTarget=publicDocumentPath(campaignRoute);
+  const campaign=await checkedFetch(worker,'http://localhost'+campaignTarget+'?utm_source=release-check&utm_campaign=campaign');
+  assert.equal(campaign.status,200);
+  assert.equal(campaign.headers.get('x-hskkit-public-document'),'1');
+  assert.equal(campaign.headers.get('x-local-next-dispatched'),null);
+  assert.deepEqual(Buffer.from(await campaign.arrayBuffer()),fs.readFileSync(path.join(probeAssets,campaignTarget.slice(1)+'.html')));
+  checks.push({route:campaignRoute,status:200,delivery:'native-static-asset',campaignQuery:true,exactBuiltBytes:true});
   const missingDocument=await checkedFetch(worker,'http://localhost'+publicDocumentPath('/word/hsk3.word.l7.1831.v1'));
   assert.equal(missingDocument.status,404);assert.match(missingDocument.headers.get('x-robots-tag'),/noindex/);
   assert.equal(await missingDocument.text(),fs.readFileSync(path.join(S,'.next/server/app/_not-found.html'),'utf8'));

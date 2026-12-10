@@ -2,7 +2,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { prepare } = require('../scripts/prepare-public-word-assets.cjs');
 const { edgeRules, preparePublicPageDelivery } = require('../scripts/prepare-public-page-delivery.cjs');
-const { keepWorkerHeaders, publicDocumentPath, restorePublicDocumentRequest } = require('../src/lib/runtime/public-page-delivery.ts');
+const { keepWorkerHeaders, publicDocumentCampaignParameters, publicDocumentPath, publicGuidePaths, publicToolPaths, restorePublicDocumentRequest } = require('../src/lib/runtime/public-page-delivery.ts');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hskkit-word-assets-'));
   t.after(() => {
@@ -100,9 +100,11 @@ function deliveryFixture(t) {
   const { root, build } = setup;
   const file = path.join(root, '.next/prerender-manifest.json');
   const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-  for (const route of ['dictionary', 'levels', 'hsk-3-0']) {
-    manifest.routes['/' + route] = { initialRevalidateSeconds: false };
-    fs.writeFileSync(path.join(root, '.open-next/cache', build, route + '.cache'),
+  for (const route of [...publicGuidePaths, ...publicToolPaths]) {
+    manifest.routes[route] = { initialRevalidateSeconds: false };
+    const file = path.join(root, '.open-next/cache', build, route.slice(1) + '.cache');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file,
       JSON.stringify({ type: 'app', html: `<html lang="en"><body>HSKKit ${route}</body></html>`, rsc: 'existing Flight' }));
   }
   fs.writeFileSync(file, JSON.stringify(manifest));
@@ -112,10 +114,10 @@ function deliveryFixture(t) {
 test('native delivery emits the original HTML and keeps practice and Flight on their existing routes', t => {
   const { root, build, slug } = deliveryFixture(t);
   const report = preparePublicPageDelivery(root);
-  assert.deepEqual(report.routeGroups, { guides: 11, wordDetails: 2, characters: 1 });
+  assert.deepEqual(report.routeGroups, { guides: 11, tools: 6, wordDetails: 2, characters: 1 });
   assert.equal(report.plannedR2Bytes, 0);
   const assets = path.join(root, '.open-next/assets');
-  for (const route of ['/', '/dictionary', '/character/学', '/word/' + slug, '/word/hsk3.word.l4.0049.v1', '/vocabulary/1']) {
+  for (const route of ['/', '/dictionary', '/character/学', '/word/' + slug, '/word/hsk3.word.l4.0049.v1', '/vocabulary/1', ...publicToolPaths]) {
     const cache = JSON.parse(fs.readFileSync(path.join(root, '.open-next/cache', build, (route === '/' ? 'index' : route.slice(1)) + '.cache')));
     assert.deepEqual(fs.readFileSync(path.join(assets, publicDocumentPath(route).slice(1) + '.html')), Buffer.from(cache.html));
   }
@@ -137,17 +139,38 @@ test('native delivery rejects private responses and retains existing legacy redi
 });
 
 test('edge rewrites bypass stateful requests and fallback keeps canonical paths and status handling', () => {
-  const [guard, delivery] = edgeRules();
+  const [guard, delivery, tools, campaign] = edgeRules();
   assert.equal(guard.action_parameters.uri.path.value, '/_hskkit-public/denied');
-  for (const name of keepWorkerHeaders) assert.ok(delivery.expression.includes(`names[*] wildcard "${name}"`));
-  for (const target of ['/', '/levels', '/word/unavailable', '/character/%E5%AD%A6']) {
+  for (const rule of [delivery, tools, campaign]) {
+    for (const name of keepWorkerHeaders) assert.ok(rule.expression.includes(`names[*] wildcard "${name}"`));
+    assert.equal(rule.action_parameters.uri.path.expression, delivery.action_parameters.uri.path.expression);
+    assert.equal(rule.action_parameters.uri.query, undefined);
+  }
+  for (const route of publicToolPaths) {
+    assert.ok(tools.expression.includes(JSON.stringify(route)));
+    assert.ok(campaign.expression.includes(JSON.stringify(route)));
+    assert.ok(!delivery.expression.includes(JSON.stringify(route)));
+  }
+  assert.ok(tools.expression.includes('http.request.uri.query eq ""'));
+  const allowed = `http.request.uri.args.names[*] in {${publicDocumentCampaignParameters.map(JSON.stringify).join(' ')}}`;
+  assert.ok(campaign.expression.includes(`any(${allowed}) and all(${allowed})`));
+  for (const target of ['/', '/levels', '/word/unavailable', '/character/%E5%AD%A6', ...publicToolPaths]) {
     const request = new Request('https://hskkit.com' + publicDocumentPath(target));
     const restored = restorePublicDocumentRequest(request);
     assert.equal(restored.url, 'https://hskkit.com' + target);
+    const query = '?utm_source=test%26mode%3Dkeep&utm_campaign=demo&utm_source=repeat';
+    const campaignRequest = new Request(request.url + query);
+    assert.equal(restorePublicDocumentRequest(campaignRequest).url, restored.url + query);
   }
   for (const [target, init] of [
     ['/denied'], [publicDocumentPath('/account')], [publicDocumentPath('/levels') + '?preview=1'],
+    [publicDocumentPath('/tools/unpublished')],
+    [publicDocumentPath('/dictionary') + '?utm_source=test&q=learn'],
+    [publicDocumentPath('/levels') + '?UTM_SOURCE=test'],
+    [publicDocumentPath('/levels') + '?%75tm_source=test'],
+    [publicDocumentPath('/levels') + '?&&'],
     [publicDocumentPath('/levels'), { headers: { Cookie: 'session=fixture' } }],
+    [publicDocumentPath('/levels') + '?utm_source=test', { headers: { Cookie: 'session=fixture' } }],
     [publicDocumentPath('/levels'), { headers: { RSC: '1' } }],
     [publicDocumentPath('/levels'), { method: 'POST', body: 'fixture' }],
   ]) {

@@ -1,7 +1,7 @@
 name: Verify retained word details without deployment
 on:
   push:
-    branches: [perf/legacy-word-details-20261204]
+    branches: [perf/legacy-word-details-20261204, perf/public-tools-delivery-20261210]
 permissions:
   contents: read
 concurrency:
