@@ -1,0 +1,102 @@
+name: Read HSKKit Worker CPU follow-up
+on:
+  push:
+    branches: [ops/hskkit-cpu-review-20261210]
+    paths: [.github/workflows/review-workers-cpu-20261210.yml]
+permissions:
+  contents: read
+jobs:
+  read-aggregates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read account CPU, cache operations, and existing path telemetry
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import datetime as dt
+          import json
+          import runpy
+
+          audit = runpy.run_path('scripts/audit-cf-costs.py')
+          cpu = audit['cpu']
+          request = audit['request']
+          zone = '2f7af87c0c0b07bc70360baad52c7492'
+          days = [dt.date(2026, 11, 30) + dt.timedelta(days=i) for i in range(10)]
+
+          def day_bounds(day):
+              return f'{day}T00:00:00Z', f'{day + dt.timedelta(days=1)}T00:00:00Z'
+
+          def daily(day):
+              start, end = day_bounds(day)
+              result = cpu(start, end)
+              return {'day': str(day), **result}
+
+          ZONE_QUERY = '''
+          query($zone: string!, $start: Time!, $end: Time!) {
+            viewer { zones(filter: {zoneTag: $zone}) {
+              cacheOps: httpRequestsAdaptiveGroups(limit: 100, filter: {
+                datetime_geq: $start, datetime_lt: $end, clientRequestHTTPHost: "cache.local"
+              }) { count dimensions { requestSource clientRequestHTTPMethodName edgeResponseStatus } }
+              visitors: httpRequestsAdaptiveGroups(limit: 100, filter: {
+                datetime_geq: $start, datetime_lt: $end, requestSource: "eyeball",
+                clientRequestHTTPHost: "hskkit.com"
+              }) { count dimensions { edgeResponseStatus } }
+              dictionary: httpRequestsAdaptiveGroups(limit: 100, filter: {
+                datetime_geq: $start, datetime_lt: $end, requestSource: "eyeball",
+                clientRequestHTTPHost: "hskkit.com", clientRequestPath: "/dictionary"
+              }) { count dimensions { edgeResponseStatus } }
+            }}
+          }
+          '''
+
+          def zone_daily(day):
+              start, end = day_bounds(day)
+              try:
+                  data = request('graphql', payload={'query': ZONE_QUERY, 'variables': {
+                      'zone': zone, 'start': start, 'end': end,
+                  }})
+              except RuntimeError as error:
+                  return {'day': str(day), 'error': str(error)}
+              zones = (data.get('data') or {}).get('viewer', {}).get('zones') or []
+              return {'day': str(day), 'data': zones[0] if zones else None,
+                      'errors': [item.get('message', '')[:250] for item in (data.get('errors') or [])]}
+
+          def path_cpu():
+              day_start = dt.datetime(2026, 12, 7, tzinfo=dt.timezone.utc)
+              day_end = dt.datetime(2026, 12, 10, tzinfo=dt.timezone.utc)
+              try:
+                  data = request(f"accounts/{audit['ACCOUNT']}/workers/observability/telemetry/query", payload={
+                      'queryId': 'hskkit-cpu-review-20261210', 'dry': True,
+                      'timeframe': {'from': int(day_start.timestamp() * 1000), 'to': int(day_end.timestamp() * 1000)},
+                      'view': 'calculations', 'chartType': 'aggregate', 'limit': 25,
+                      'parameters': {
+                          'calculations': [{'operator': 'sum', 'key': '$workers.cpuTimeMs', 'keyType': 'number', 'alias': 'cpu_ms'}],
+                          'filters': [
+                              {'key': '$workers.scriptName', 'operation': 'eq', 'type': 'string', 'value': 'hskkit'},
+                              {'key': '$workers.eventType', 'operation': 'eq', 'type': 'string', 'value': 'fetch'},
+                          ],
+                          'groupBys': [{'value': '$workers.event.request.path', 'type': 'string'}],
+                          'orderBy': {'value': 'cpu_ms', 'order': 'desc'},
+                      },
+                  })
+              except RuntimeError as error:
+                  return {'error': str(error)}
+              result = data.get('result') or {}
+              return {'status': (result.get('run') or {}).get('status'),
+                      'calculations': [{k: group.get(k) for k in ('alias', 'aggregates')}
+                                       for group in result.get('calculations', [])]}
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              usage = pool.map(daily, days)
+              zones = pool.map(zone_daily, days)
+              paths = pool.submit(path_cpu)
+              for record in usage:
+                  print('DAILY_CPU ' + json.dumps(record), flush=True)
+              for record in zones:
+                  print('ZONE_DAY ' + json.dumps(record), flush=True)
+              print('PATH_CPU ' + json.dumps(paths.result()), flush=True)
+          PY
