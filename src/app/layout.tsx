@@ -1,21 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Inter, Noto_Sans_SC, Noto_Serif_SC, Source_Serif_4 } from "next/font/google";
+import { Noto_Sans_SC, Noto_Serif_SC, Source_Serif_4 } from "next/font/google";
 import { PlausibleAnalytics } from "./components/plausible-analytics";
 import { CookieConsent } from "./components/cookie-consent";
 import { FeedbackWidget } from "./components/feedback-widget";
 import { LearningEngagementTracker } from "./components/learning-engagement-tracker";
 import { siteName } from "@/lib/site-identity";
+import "./inter.css";
 import "./globals.css";
 
 const PLAUSIBLE_DOMAIN = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN || "hskkit.com";
 const PLAUSIBLE_ENDPOINT = process.env.NEXT_PUBLIC_PLAUSIBLE_ENDPOINT || "https://plausible.shipsolo.io/api/event";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 const sourceSerif = Source_Serif_4({
   subsets: ["latin"],
@@ -80,9 +75,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${sourceSerif.variable} ${notoSansSc.variable} ${notoSerifSc.variable}`}
+      className={`inter-font ${sourceSerif.variable} ${notoSansSc.variable} ${notoSerifSc.variable}`}
     >
       <head>
+        <link rel="preload" href="/fonts/inter/e4af272ccee01ff0-s.p.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="manifest" href="https://hskkit.com/site.webmanifest" />
         <link rel="icon" href="https://hskkit.com/favicon.ico" sizes="any" />
         <link rel="icon" type="image/png" sizes="32x32" href="https://hskkit.com/favicon-32x32.png" />

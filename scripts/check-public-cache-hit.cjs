@@ -68,6 +68,12 @@ async function discard(response){if(response.body)await bounded('drain response 
  // prepare-public-word-assets --verify. The runtime probe needs only the exact
  // selected built entries, avoiding a second hash of the entire media library.
  const probeAssets=path.join(T,'assets'),fixtureBuild=fs.readFileSync(path.join(S,'.next/BUILD_ID'),'utf8').trim();
+ const interSource=path.join(S,'public/fonts/inter');
+ const interFiles=fs.readdirSync(interSource).filter(file=>file.endsWith('.woff2'));
+ assert.equal(interFiles.length,7,'All approved Inter subsets must ship together');
+ for(const file of interFiles){
+  assert.deepEqual(fs.readFileSync(path.join(root,'assets/fonts/inter',file)),fs.readFileSync(path.join(interSource,file)),file);
+ }
  for(const relative of ['_headers',...nativeDocumentRoutes.map(route=>publicDocumentPath(route).slice(1)+'.html')]) {
   const target=path.join(probeAssets,relative);
   fs.mkdirSync(path.dirname(target),{recursive:true});
