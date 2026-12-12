@@ -1,0 +1,7 @@
+{
+  "ref": "hskkit_semrush_login",
+  "description": "HSKKit: stop verified SemrushBot login crawls before Workers",
+  "action": "block",
+  "expression": "(http.host eq \"hskkit.com\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/login\" \"/login/\"} and cf.verified_bot_category eq \"Search Engine Optimization\" and lower(http.user_agent) contains \"semrushbot/\")",
+  "enabled": true
+}

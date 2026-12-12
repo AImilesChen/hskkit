@@ -132,6 +132,17 @@ async function discard(response){if(response.body)await bounded('drain response 
    assert.equal(await r.text(),snapshot.html);assert.match(r.headers.get('cache-control'),/private.*no-store/);
    checks.push({route:'/login'+query,status:200,nextServerDispatch:0,exactBuiltBytes:true});
   }
+  const loginTemplate=JSON.parse(fs.readFileSync(path.join(root,`assets/cdn-cgi/_hskkit_login/${fixtureBuild}/2.json`),'utf8'));
+  if(loginTemplate.loginTemplate){
+   for(const destination of ['/dictionary',wordRoutes[0],wordRoutes[1],'/tools/chinese-stroke-order']){
+    const token='v1.'+Buffer.from(destination).toString('base64url');
+    const r=await checkedFetch(worker,'http://localhost/login?returnTo='+token);
+    assert.equal(r.status,200);assert.equal(r.headers.get('x-local-next-dispatched'),'0');
+    assert.equal(r.headers.get('set-cookie'),null);assert.match(r.headers.get('cache-control'),/private.*no-store/);
+    assert.equal(await r.text(),loginTemplate.html.replaceAll('v1.L3RvZGF5',token));
+    checks.push({route:'/login',destination,status:200,nextServerDispatch:0,verifiedReturnTo:true});
+   }
+  }
   const home=await checkedFetch(worker,'http://localhost/');assert.equal(home.status,200);assert.equal(home.headers.get('x-local-next-dispatched'),'0');
   assert.equal(await home.text(),JSON.parse(fs.readFileSync(path.join(cacheRoot,build,'index.cache'),'utf8')).html);
   checks.push({route:'/',status:200,nextServerDispatch:0,exactBuiltBytes:true});

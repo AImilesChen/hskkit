@@ -100,7 +100,7 @@ export function DictionarySearch({ characterFacets, initialWords }: { characterF
   useEffect(() => setQuery(applied.query), [applied.query]);
   useEffect(() => {
     const controller = new AbortController();
-    const loadLearning = () => { void fetch("/api/v1/learning", { cache: "no-store", signal: controller.signal }).then(async (response) => { const body = await response.json() as LearningView; if (response.ok) setLearning(body); }).catch(() => undefined); };
+    const loadLearning = () => { void fetch("/api/v1/learning?view=dictionary-history", { cache: "no-store", signal: controller.signal }).then(async (response) => { const body = await response.json() as LearningView; if (response.ok) setLearning(body); }).catch(() => undefined); };
     const idleApi = window as unknown as {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;

@@ -34,7 +34,7 @@ export function DictionaryWordActions({ assetId, level, layout = "default" }: { 
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/api/v1/learning", { signal: controller.signal, cache: "no-store" })
+    void fetch("/api/v1/learning?view=dictionary-word", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const body = await response.json() as LearningView;
         if (!response.ok) throw new Error(body.message || "Learning actions are unavailable.");

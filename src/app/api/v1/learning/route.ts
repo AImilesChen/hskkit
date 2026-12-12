@@ -97,9 +97,7 @@ function assertDailyAudioBinding(state: LearningState, dailySessionId: string | 
     throw new Error("DAILY_ITEM_MISMATCH");
   }
 }
-function view(state: LearningState, ownerId: string, offsetMinutes: number, capabilities: ProductCapabilities, accountTimezone?: string) {
-  const now = new Date().toISOString();
-  const nextAction = deriveHomeNextStep(state, now);
+function currentPlan(state: LearningState, ownerId: string, offsetMinutes: number, capabilities: ProductCapabilities, now: string, accountTimezone?: string) {
   const latestPlacement = [...(state.placementResults ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const startLevel = state.preferredLearningLevel ?? latestPlacement?.recommendedLevel ?? 1;
   const localDay = learningLocalDay(now, offsetMinutes, accountTimezone);
@@ -115,6 +113,12 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
   const wordHistory = todayWordHistory(state.dailySessions, ownerId, localDay, startLevel);
   const availableReviewCardIds = new Set(projectLearningCheckpoint(state, capabilities, new Date(now)).cards.map((card) => card.id));
   const built = buildDailySession(state, { ownerId, localDay, ruleVersion: "today-v10", now, dailyContent: selectTodayContent(startLevel, preferences.newWordCount, { ...wordHistory, listeningEnabled: preferences.listeningEnabled }), budgetMinutes, availableReviewCardIds, ...preferences });
+  return { built, startLevel };
+}
+function view(state: LearningState, ownerId: string, offsetMinutes: number, capabilities: ProductCapabilities, accountTimezone?: string) {
+  const now = new Date().toISOString();
+  const nextAction = deriveHomeNextStep(state, now);
+  const { built, startLevel } = currentPlan(state, ownerId, offsetMinutes, capabilities, now, accountTimezone);
   const projected = projectLearningCheckpoint(built.state, capabilities, new Date(now));
   const progress = learningProgressIndex(built.state);
   const reviewContent = createReviewContentResolver();
@@ -215,15 +219,23 @@ function view(state: LearningState, ownerId: string, offsetMinutes: number, capa
     progress,
   };
 }
-function response(data: ReturnType<typeof view>, fresh: boolean, id: string, revision: number, account: boolean, capabilities: ProductCapabilities, usage: { dailyNewItems: number; dailyReviewGrades: number }, feedback?: { correct: boolean; correctAnswerText: string; explanation?: string }, savedWords: Awaited<ReturnType<typeof getDictionaryWordsByIds>> = [], flashcardReview?: { added: number; already: number }) {
-  const queueBinding = queueBindingFor(id);
+function dictionaryProgressFor(data: Pick<ReturnType<typeof view>, "state" | "progress">) {
   const dictionaryAssetIds = new Set<string>(data.state.savedWordIds ?? []);
   for (const card of data.state.cards) if (card.contentId.startsWith("word:")) dictionaryAssetIds.add(card.contentId.slice(5));
   for (const session of data.state.dailySessions) for (const item of session.items) if (item.id.startsWith("dictionary:")) dictionaryAssetIds.add(item.id.slice("dictionary:".length));
   const now = new Date().toISOString();
-  const dictionaryProgress = Object.fromEntries([...dictionaryAssetIds].map((assetId) => [assetId, data.progress.dictionary(assetId, now)]));
+  return Object.fromEntries([...dictionaryAssetIds].map((assetId) => [assetId, data.progress.dictionary(assetId, now)]));
+}
+function privateLearningResponse<T>(payload: T, fresh: boolean, id: string) {
+  const res = NextResponse.json(payload, { headers: PRIVATE_RESPONSE_HEADERS });
+  if (fresh) res.cookies.set(COOKIE, id, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 31_536_000, path: "/" });
+  return res;
+}
+function response(data: ReturnType<typeof view>, fresh: boolean, id: string, revision: number, account: boolean, capabilities: ProductCapabilities, usage: { dailyNewItems: number; dailyReviewGrades: number }, feedback?: { correct: boolean; correctAnswerText: string; explanation?: string }, savedWords: Awaited<ReturnType<typeof getDictionaryWordsByIds>> = [], flashcardReview?: { added: number; already: number }) {
+  const queueBinding = queueBindingFor(id);
+  const dictionaryProgress = dictionaryProgressFor(data);
   const topicProgress = Object.fromEntries(topicAssetIds.map((assetId) => [assetId, data.progress.topic(assetId)]));
-  const res = NextResponse.json({
+  return privateLearningResponse({
     session: data.session,
     cards: data.cards,
     mistakes: data.mistakes,
@@ -251,15 +263,34 @@ function response(data: ReturnType<typeof view>, fresh: boolean, id: string, rev
     scope: account ? "account" : "guest",
     ...(flashcardReview ? { flashcardReview } : {}),
     ...(feedback ? { feedback } : {}),
-  }, { headers: PRIVATE_RESPONSE_HEADERS });
-  if (fresh) res.cookies.set(COOKIE, id, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 31_536_000, path: "/" });
-  return res;
+  }, fresh, id);
 }
 async function getLearning(req: NextRequest) {
   const identity = await owner();
   const access = await requireLearningAccess(identity, "learning:read");
   if (!access.allowed) return errorResponse(access.code, 403);
+  const requestedView = req.nextUrl.searchParams.get("view");
+  if (requestedView === "dictionary-history") {
+    const { state, revision } = await loadState(identity.id);
+    return privateLearningResponse({
+      recentDictionarySearches: state.recentDictionarySearches ?? [],
+      queueBinding: queueBindingFor(identity.id),
+      revision,
+    }, identity.fresh, identity.id);
+  }
   const tz = offset(req.nextUrl.searchParams.get("tzOffset") ? Number(req.nextUrl.searchParams.get("tzOffset")) : 0);
+  if (requestedView === "dictionary-word") {
+    const [loaded, capabilities] = await Promise.all([loadState(identity.id), resolveCapabilities(identity.id)]);
+    // Add to Today must target the same session as the full learning view.
+    const { built } = currentPlan(loaded.state, identity.id, tz, capabilities, new Date().toISOString(), identity.account?.timezone);
+    return privateLearningResponse({
+      session: { id: built.session.id, items: built.session.items.map(({ id }) => ({ id })) },
+      savedWordIds: built.state.savedWordIds ?? [],
+      dictionaryProgress: dictionaryProgressFor({ state: built.state, progress: learningProgressIndex(built.state) }),
+      queueBinding: queueBindingFor(identity.id),
+      revision: loaded.revision,
+    }, identity.fresh, identity.id);
+  }
   const periodKey = learningLocalDay(new Date().toISOString(), tz, identity.account?.timezone);
   // These reads depend only on the verified identity and local day, not on each other.
   const [loaded, capabilities, usage] = await Promise.all([
