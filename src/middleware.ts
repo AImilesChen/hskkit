@@ -29,7 +29,11 @@ export function middleware(request: NextRequest) {
       },
     });
   }
-  const consolidated = consolidatedRoutes[path] ?? legacyWordRedirect(path);
+  // Today and Saved need the original learning record, even for a migrated word.
+  const retainedItem = /^\/word\/hsk3\.word\.l[1-5]\.\d{4}\.v1$/.test(path)
+    && (request.nextUrl.searchParams.has("dailyItemId") || request.nextUrl.searchParams.has("dailySessionId")
+      || request.nextUrl.searchParams.get("from") === "saved");
+  const consolidated = consolidatedRoutes[path] ?? (retainedItem ? undefined : legacyWordRedirect(path));
   // The existing registered Google redirect is reused only for the dedicated
   // admin reporting state. Normal learner sign-in remains on its original route.
   if (path === "/api/v1/auth/google/callback" && request.nextUrl.searchParams.get("state")?.startsWith("hskkit_analytics_")) {

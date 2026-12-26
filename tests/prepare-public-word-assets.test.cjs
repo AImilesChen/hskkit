@@ -129,7 +129,8 @@ test('native delivery emits the original HTML and keeps practice and Flight on t
 
 test('native delivery rejects private responses and retains existing legacy redirects', t => {
   const { root, build, slug } = deliveryFixture(t);
-  fs.writeFileSync(path.join(root, 'src/lib/content/legacy-word-redirects.json'), JSON.stringify({ ['/word/' + slug]: '/word/new' }));
+  // Retained learning IDs must never shadow redirects with a public rewrite asset.
+  fs.writeFileSync(path.join(root, 'src/lib/runtime/word-route-validity.json'), '{"hsk3.word.l1.v1:4":[[421,421]]}');
   const report = preparePublicPageDelivery(root);
   assert.equal(report.routeGroups.wordDetails, 1);
   const file = path.join(root, '.open-next/cache', build, 'levels.cache');

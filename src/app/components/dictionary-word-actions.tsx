@@ -23,7 +23,7 @@ type LearningView = {
 
 type BusyAction = "save" | "today" | "review";
 
-export function DictionaryWordActions({ assetId, level, layout = "default" }: { assetId: string; level: number; layout?: "default" | "panel" }) {
+export function DictionaryWordActions({ assetId, practiceAssetId = assetId, level, layout = "default" }: { assetId: string; practiceAssetId?: string; level: number; layout?: "default" | "panel" }) {
   const [view, setView] = useState<LearningView | null>(null);
   const [busy, setBusy] = useState<BusyAction | null>(null);
   const [message, setMessage] = useState("");
@@ -98,7 +98,7 @@ export function DictionaryWordActions({ assetId, level, layout = "default" }: { 
       </div>
     </div>
     <div className={`mt-3 grid grid-cols-2 gap-2 ${panel ? "" : "sm:grid-cols-3 lg:grid-cols-5"}`}>
-      <Link href={`/word/${encodeURIComponent(assetId)}/practice`} className={`inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-bold text-white hover:bg-blue-700 ${panel ? "col-span-2" : ""}`}>Practice this word</Link>
+      <Link href={`/word/${encodeURIComponent(practiceAssetId)}/practice`} className={`inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-bold text-white hover:bg-blue-700 ${panel ? "col-span-2" : ""}`}>Practice this word</Link>
       <button type="button" disabled={!view || added || Boolean(busy)} onClick={() => void run("add_to_today")} className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold sm:px-3 sm:text-sm text-slate-800 transition hover:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{busy === "today" ? "Adding…" : added ? "In Today" : "Add to Today"}</button>
       <button type="button" disabled={!view || reviewAdded || Boolean(busy)} onClick={() => void run("add_to_review")} className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold sm:px-3 sm:text-sm text-slate-800 transition hover:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{busy === "review" ? "Adding…" : reviewAdded ? "In Review" : "Add to Review"}</button>
       <button type="button" disabled={!view || Boolean(busy)} onClick={() => void run("save_word")} className={`min-h-11 rounded-lg border px-2 text-xs font-bold sm:px-3 sm:text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-300 bg-white text-slate-800 hover:border-blue-500"}`}>{busy === "save" ? "Saving…" : saved ? "Saved" : "Save"}</button>

@@ -247,7 +247,7 @@ export default function ReadingPracticePage() {
               Take the free HSK Level Test and find out which level matches your current skills.
             </p>
             <Link
-              href="/hsk-level-test"
+              href="/hsk-placement-test"
               className="inline-flex items-center gap-2 bg-[#2563EB] text-white px-8 py-4 rounded-full text-lg font-semibold no-underline transition-all duration-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-[#1D4ED8] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] active:scale-[0.98]"
             >
               Take the Free HSK Level Test

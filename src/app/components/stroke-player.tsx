@@ -1,5 +1,6 @@
 "use client";
 
+import { characterLink } from "@/lib/dictionary/character-link";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type HanziWriter from "@/lib/strokes/vendor/hanzi-writer";
@@ -138,7 +139,7 @@ export default function StrokePlayer({ character, worksheetText = character, emb
         </>}
         <div className="stroke-options-row"><label><input type="checkbox" checked={outline} disabled={!available || step >= 0} onChange={e => { const visible = e.target.checked; if (visible) void writer.current?.showOutline(); else void writer.current?.hideOutline(); setOutline(visible); }}/>Show outline</label>{mode === "watch" && <button className="stroke-reset" type="button" disabled={!available} onClick={() => setRetry(n => n + 1)}>Reset</button>}</div>
       </div>
-      <div className="stroke-next-links"><p className="stroke-kicker">Keep learning</p><Link className="stroke-worksheet-link" prefetch={false} href={`/tools/chinese-character-practice-sheet-generator?text=${encodeURIComponent(worksheetText)}`}>Create a worksheet for {worksheetText} <span aria-hidden="true">→</span></Link>{embedded ? <Link prefetch={false} href={`/tools/chinese-stroke-order?text=${encodeURIComponent(character)}`}>Open the full stroke-order tool →</Link> : <Link prefetch={false} href={`/character/${encodeURIComponent(character)}`}>Meaning, radical & related words →</Link>}</div>
+      <div className="stroke-next-links"><p className="stroke-kicker">Keep learning</p><Link className="stroke-worksheet-link" prefetch={false} href={`/tools/chinese-character-practice-sheet-generator?text=${encodeURIComponent(worksheetText)}`}>Create a worksheet for {worksheetText} <span aria-hidden="true">→</span></Link>{embedded ? <Link prefetch={false} href={`/tools/chinese-stroke-order?text=${encodeURIComponent(character)}`}>Open the full stroke-order tool →</Link> : <Link prefetch={false} href={characterLink(character)}>Meaning, radical & related words →</Link>}</div>
     </div></div>
     {available && data && mode === "watch" && <details className="stroke-sequence"><summary>Explore all {data.strokes.length} strokes</summary><div>{data.strokes.map((_, i) => <button type="button" key={i} aria-label={`View stroke ${i + 1}`} aria-pressed={step === i} onClick={() => showStep(i)}><StrokeDiagram data={data} index={i}/><span>{i + 1}</span></button>)}</div></details>}
     <p className="stroke-source">Source: Hanzi Writer / Make Me a Hanzi, derived from Arphic fonts. Forms may vary by region. Data is provided without warranty under the <a href="/stroke-data/v1/ARPHICPL.TXT">Arphic Public License</a>; you may redistribute it under that licence. <Link href="/content-license">Sources & coverage</Link>. Completed writing rounds stay in this browser.</p>

@@ -1,3 +1,4 @@
+import { characterLink } from "@/lib/dictionary/character-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 function CharacterLinks({ items }: { items: Array<{ hanzi: string; pinyin: string[]; meanings: string[]; firstLevel: number }> }) {
-  return <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{items.map((item) => <Link key={item.hanzi} href={`/character/${encodeURIComponent(item.hanzi)}`} className="group min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-3 transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+  return <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{items.map((item) => <Link key={item.hanzi} href={characterLink(item.hanzi)} className="group min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-3 transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
     <span className="flex items-baseline gap-2"><strong className="text-2xl text-slate-950">{item.hanzi}</strong><span className="truncate text-sm font-semibold text-blue-700">{item.pinyin[0]}</span></span>
     <span className="mt-1 block truncate text-xs text-slate-600">HSK {item.firstLevel} · {item.meanings[0]}</span>
   </Link>)}</div>;

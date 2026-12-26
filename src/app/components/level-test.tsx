@@ -128,7 +128,7 @@ function getRecommendedLevel(
     level: recommended,
     label: info.label,
     desc: info.desc,
-    href: `/hsk-${Math.min(recommended, 5)}-vocabulary`,
+    href: `/vocabulary/${Math.min(recommended, 5)}`,
     vocabLabel: `Study ${info.label} Vocabulary`,
   };
 }
@@ -227,7 +227,7 @@ export default function LevelTest({
             Start the Level Check
           </button>
           <Link
-            href="/hsk-levels"
+            href="/levels"
             className="inline-flex items-center justify-center gap-2 bg-transparent text-[#2563EB] px-8 py-4 rounded-full text-lg font-semibold no-underline border-[1.5px] border-[#2563EB] transition-all duration-200 hover:bg-[#EFF6FF]"
           >
             Compare HSK Levels

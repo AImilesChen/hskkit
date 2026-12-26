@@ -33,7 +33,7 @@ export default function HSK3PracticeTestPage() {
           sampleCount={10}
           title="HSK 3 Practice Test"
           description="10 random questions from a 35-question bank"
-          vocabHref="/hsk-3-vocabulary"
+          vocabHref="/vocabulary/3"
         />
       </main>
       <SiteFooter />

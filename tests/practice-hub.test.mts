@@ -30,7 +30,7 @@ test("only the public hub becomes indexable; answer sessions retain noindex", ()
   assert.match(hub, /robots: \{ index: true, follow: true \}/);
   assert.match(hub, /canonical: "\/practice"/);
   assert.match(hub, /dynamic = "force-static"/);
-  assert.match(read("../src/app/sitemap.ts"), /"\/practice",/);
+  assert.match(read("../src/app/site-map.ts"), /"\/practice",/);
   assert.match(read("../src/app/practice/[level]/[skill]/page.tsx"), /index: false, follow: false/);
   assert.match(read("../src/app/practice/practice-selector-client.tsx"), /import type \{ PracticeHubExamples \}/);
   assert.doesNotMatch(read("../src/app/practice/practice-selector-client.tsx"), /from ["'].*questions/);

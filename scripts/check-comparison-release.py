@@ -15,7 +15,7 @@ for attempt in range(15):
     if status==200 and body.decode().strip()==expected:break
     if attempt==14:raise RuntimeError("Published build did not match release")
     time.sleep(3)
-paths=["/","/tools/hsk-vocabulary-comparison","/hsk-2-0-vs-3-0","/content-license","/tools/chinese-name-generator","/tools/chinese-number-converter","/tools/chinese-stroke-order","/store","/robots.txt","/sitemap.xml","/api/v1/commercial/exports","/api/v1/commercial/download/not-a-real-download-token"]
+paths=["/","/tools/hsk-vocabulary-comparison","/hsk-2-0-vs-3-0","/content-license","/tools/chinese-name-generator","/tools/chinese-number-converter","/tools/chinese-stroke-order","/store","/robots.txt","/sitemap.xml","/sitemap-tools.xml","/api/v1/commercial/exports","/api/v1/commercial/download/not-a-real-download-token"]
 results=[]
 for path in paths:
     status,body=get(path);text=body.decode("utf8")
@@ -25,7 +25,8 @@ for path in paths:
         assert len(re.findall(r"<h1(?:\s|>)",text))==1
         assert 'https://hskkit.com/tools/hsk-vocabulary-comparison' in text
         assert "Find the words to add." in text and "Counting rules and attribution" in text
-    if path=="/sitemap.xml":assert base+"/tools/hsk-vocabulary-comparison" in text
+    if path=="/sitemap.xml":assert base+"/sitemap-tools.xml" in text
+    if path=="/sitemap-tools.xml":assert base+"/tools/hsk-vocabulary-comparison" in text
     if path=="/":assert "/tools/hsk-vocabulary-comparison" in text
     if path=="/robots.txt":assert "Sitemap:" in text
     results.append({"path":path,"status":status})

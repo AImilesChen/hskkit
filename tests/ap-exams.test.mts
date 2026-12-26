@@ -37,7 +37,7 @@ test("AP private delivery authorizes all paid assets before reading or streaming
   assert.ok(read("src/lib/ap-exams/catalog.ts").includes('p === ".."'));
 });
 test("AP is discoverable and commercial copy distinguishes free A from Pro B/C",()=>{
-  for(const file of ["src/app/site-navigation.ts","src/app/hsk-test-prep/page.tsx","src/app/pricing/page.tsx","src/app/sitemap.ts"])assert.ok(read(file).includes('/ap-chinese-practice-test'),file);
+  for(const file of ["src/app/site-navigation.ts","src/app/hsk-test-prep/page.tsx","src/app/pricing/page.tsx","src/app/site-map.ts"])assert.ok(read(file).includes('/ap-chinese-practice-test'),file);
   const copy=read("src/lib/commercial/plan-presentation.ts");assert.ok(copy.includes('Three complete AP Chinese papers'));assert.ok(copy.includes('Complete AP Chinese 2027 Paper A'));
   const hub=read("src/app/ap-chinese-practice-test/page.tsx");assert.ok(hub.includes('January 2027'));assert.ok(hub.includes('manual review'));assert.ok(hub.includes('this browser'));
   const entry=read("src/app/ap-chinese-practice-test/paper-access.tsx");assert.ok(entry.includes('cache: "no-store"'));assert.ok(entry.includes('Retry access check'));

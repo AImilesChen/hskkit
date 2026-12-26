@@ -97,7 +97,7 @@ export default function WorksheetGeneratorPage() {
                 Generate Practice Sheet
               </a>
               <Link
-                href="/hsk-1-vocabulary"
+                href="/vocabulary/1"
                 className="inline-flex items-center justify-center gap-2 bg-transparent text-[#2563EB] px-8 py-4 rounded-full text-lg font-semibold no-underline border-[1.5px] border-[#2563EB] transition-all duration-200 hover:bg-[#EFF6FF] active:scale-[0.98]"
               >
                 Browse HSK 1 Vocabulary

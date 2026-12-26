@@ -21,7 +21,7 @@ const steps = [
     linkHref: (level: number) =>
       level <= 5
         ? `/hsk-${level}-practice-test`
-        : `/hsk-6-vocabulary`,
+        : `/vocabulary/6`,
   },
   {
     title: "Ready for More?",
@@ -33,8 +33,8 @@ const steps = [
         : "Move to HSK 6 Vocabulary →",
     linkHref: (level: number) =>
       level < 5
-        ? `/hsk-${level + 1}-vocabulary`
-        : "/hsk-6-vocabulary",
+        ? `/vocabulary/${level + 1}`
+        : "/vocabulary/6",
   },
   {
     title: "Go Back If Needed",
@@ -46,7 +46,7 @@ const steps = [
     desc: "Take the quick level check anytime to see if you are ready to move up or need to review.",
     hasLink: true,
     linkLabel: () => "Take the Level Check",
-    linkHref: () => "/hsk-level-test",
+    linkHref: () => "/hsk-placement-test",
   },
 ];
 

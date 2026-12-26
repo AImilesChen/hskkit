@@ -25,14 +25,14 @@ test('compact validity preserves all published and retained IDs and every gap', 
       assert.equal(knownStructuredWordId(id), ids.has(id), id);
     }
   }
-  assert.equal(knownStructuredWordId('hsk3.word.l7.1831.v1'), false);
+  assert.equal(knownStructuredWordId('hsk3.word.l7.9999.v1'), false);
   assert.equal(knownStructuredWordId('hsk2025.word.l1.0102.v2'), false);
 });
 
 test('missing document keeps exact built HTML, 404 semantics and HEAD behavior', async () => {
   const html = '<!doctype html><title>Study item not found</title>';
   for (const tail of ['', '/practice']) {
-    const url = `https://hskkit.com/word/hsk3.word.l7.1831.v1${tail}`;
+    const url = `https://hskkit.com/word/hsk3.word.l7.9999.v1${tail}`;
     const response = missingWordResponse(new Request(url), html)!;
     assert.equal(response.status, 404); assert.equal(await response.text(), html);
     assert.match(response.headers.get('x-robots-tag')!, /noindex/);
@@ -47,7 +47,7 @@ test('practice validity matches the real page context for every current and reta
     ...runtime.dictionaryAssets.map(r => r.id), ...Object.values(runtime.runtimeWords).flat().map(r => r.id)]);
   for (const id of ids) {
     const result = await getPublishedWordBySlug(id);
-    const supported = result.status === 'published' && Boolean(findPublicCatalogWordLearningContext(result.item.id));
+    const supported = result.status === 'published' && Boolean(findPublicCatalogWordLearningContext(result.item.id, 'practice'));
     assert.equal(knownStructuredWordPracticeId(id), supported, id);
     if (supported) assert.equal(missingWordResponse(new Request(`https://hskkit.com/word/${id}/practice`), 'unused'), undefined, id);
   }
@@ -56,13 +56,15 @@ test('practice validity matches the real page context for every current and reta
   }
 });
 
-test('retained detail pages stay readable while unavailable practices reuse the same 404 HTML', async () => {
+test('retained practices remain available and unknown versions reuse the 404 HTML', async () => {
   const html = '<!doctype html><title>Study item not found</title>';
   for (const id of ['hsk3.word.l5.0860.v1', 'hsk3.word.l1.0421.v1']) {
     assert.equal((await getPublishedWordBySlug(id)).status, 'published');
     assert.equal(missingWordResponse(new Request(`https://hskkit.com/word/${id}`), html), undefined);
+    assert.equal(missingWordResponse(new Request(`https://hskkit.com/word/${id}/practice`), html), undefined);
     for (const method of ['GET', 'HEAD']) {
-      const response = missingWordResponse(new Request(`https://hskkit.com/word/${id}/practice`, { method }), html)!;
+      const invalid = id.replace('.v1', '.v9');
+      const response = missingWordResponse(new Request(`https://hskkit.com/word/${invalid}/practice`, { method }), html)!;
       assert.equal(response.status, 404);
       assert.equal(await response.text(), method === 'HEAD' ? '' : html);
     }
@@ -79,11 +81,11 @@ test('retained detail pages stay readable while unavailable practices reuse the 
 
 test('valid, curated, encoded, Flight, action, preview and private requests retain their old path', () => {
   for (const path of ['/word/xue-xi', '/word/withdrawn-sample', '/word/hsk2025.word.l1.0102.v1',
-    '/word/hsk2025.word.l1.0102.v1/practice', '/word/%68sk3.word.l7.1831.v1',
-    '/word/hsk3.word.l7.1831.v1/', '/api/v1/learning', '/formal-media/private.json']) {
+    '/word/hsk2025.word.l1.0102.v1/practice', '/word/%68sk3.word.l7.9999.v1',
+    '/word/hsk3.word.l7.9999.v1/', '/api/v1/learning', '/formal-media/private.json']) {
     assert.equal(missingWordResponse(new Request('https://hskkit.com' + path), 'x'), undefined, path);
   }
-  const url = 'https://hskkit.com/word/hsk3.word.l7.1831.v1';
+  const url = 'https://hskkit.com/word/hsk3.word.l7.9999.v1';
   for (const header of ['rsc','next-action','next-router-prefetch','next-router-segment-prefetch','x-prerender-revalidate']) {
     assert.equal(missingWordResponse(new Request(url, { headers: { [header]: '1' } }), 'x'), undefined);
   }

@@ -5,7 +5,7 @@ import legacy1 from '../../src/lib/content/legacy-hsk1-words.json' with { type: 
 import legacy23 from '../../src/lib/content/legacy-hsk23-words.json' with { type: 'json' };
 import legacy4 from '../../src/lib/content/legacy-hsk4-words.json' with { type: 'json' };
 import legacy5 from '../../src/lib/content/legacy-hsk5-words.json' with { type: 'json' };
-import priority from '../../src/lib/dictionary/word-prebuild-priority.json' with { type: 'json' };
+import { replacementId } from '../../src/lib/content/legacy-word-redirect.ts';
 import { getPublishedWordBySlug } from '../../src/lib/dictionary/runtime-word.ts';
 import { listPublishedWords } from '../../src/lib/dictionary/catalog.ts';
 import { findPublicCatalogWordLearningContext } from '../../src/lib/content/public-catalog-index.ts';
@@ -29,7 +29,7 @@ for (const id of candidates) {
   const key = `${match[1]}${match[3]}:${match[2].length}`;
   const list = grouped.get(key) ?? [];
   list.push(Number(match[2])); grouped.set(key, list);
-  if (findPublicCatalogWordLearningContext(result.item.id)) {
+  if (findPublicCatalogWordLearningContext(result.item.id, 'practice')) {
     const practiceList = practiceGrouped.get(key) ?? [];
     practiceList.push(Number(match[2])); practiceGrouped.set(key, practiceList);
   }
@@ -52,7 +52,7 @@ const foundation = catalog.words.filter(row => ['1', '2', '3'].includes(row[3]))
 // Every active public word is generated in CI, including the long-tail HSK 4–9
 // requests that dominated production CPU. Retained learning IDs stay readable.
 const selected = [...new Set([...listPublishedWords().map(word => word.slug), ...catalog.words.map(row => row[0]),
-  ...priority.slice(0, 256).filter(id => valid.has(id))])];
+  ...[...valid].filter(id => id.startsWith('hsk3.') && !replacementId(id))])];
 if (foundation.length !== 1000 || selected.length > 15000) throw new Error('Public word asset generation exceeded its release budget');
 const assetGroups = new Map<string, number[]>();
 const aliases: string[] = [];

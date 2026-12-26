@@ -97,7 +97,7 @@ test("Stage D learning actions are level-aware and emit bounded Plausible events
 test("Stage E exposes article metadata, structured data, sitemap and RSS without draft leakage", () => {
   const detail = source("src/app/blog/[slug]/page.tsx");
   const repository = source("src/lib/blog/repository.ts");
-  const sitemap = source("src/app/sitemap.ts");
+  const sitemap = source("src/app/site-map.ts");
   const rss = source("src/app/blog/rss.xml/route.ts");
   assert.match(detail, /generateMetadata/);
   assert.match(detail, /BlogPosting/);
@@ -106,7 +106,9 @@ test("Stage E exposes article metadata, structured data, sitemap and RSS without
   assert.match(repository, /published_at<=\?/);
   assert.match(repository, /published_version_number/);
   assert.doesNotMatch(repository, /status IN \('draft','withdrawn'\)/);
-  assert.match(sitemap, /listPublishedBlogSlugs/);
+  assert.match(sitemap, /blogManifest\.articles\.filter/);
+  assert.match(sitemap, /Date\.parse\(post\.publishedAt\) <= Date\.now\(\)/);
+  assert.doesNotMatch(sitemap, /listPublishedBlogSlugs/);
   assert.match(rss, /application\/rss\+xml/);
   assert.match(rss, /escapeXml/);
 });

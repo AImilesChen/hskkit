@@ -252,10 +252,10 @@ export default function ContactPage() {
               vocabulary review.
             </p>
             <div className="flex gap-4 flex-wrap justify-center">
-              <a href="/hsk-level-test" className="btn btn-primary">
+              <a href="/hsk-placement-test" className="btn btn-primary">
                 Take the Level Check
               </a>
-              <a href="/hsk-1-vocabulary" className="btn btn-secondary">
+              <a href="/vocabulary/1" className="btn btn-secondary">
                 Start HSK 1 Vocabulary
               </a>
             </div>

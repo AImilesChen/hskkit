@@ -38,7 +38,7 @@ test("download debit uses a single-use CAS and transactional entitlement reserva
     readFile("src/app/api/v1/commercial/webhook/route.ts", "utf8"),
     readFile("src/lib/commercial/processor.ts", "utf8"),
     readFile("src/app/api/v1/commercial/exports/route.ts", "utf8"),
-    readFile("src/app/sitemap.ts", "utf8"),
+    readFile("src/app/site-map.ts", "utf8"),
     readFile("src/app/store/store-purchase.tsx", "utf8"),
     readFile("src/app/store/[productId]/resource-product-checkout.tsx", "utf8"),
   ]);

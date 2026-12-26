@@ -22,16 +22,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     ? {
       title: `Practise ${result.item.hanzi} | HSKKit`,
       description: `Practise the meaning, pinyin and available synthesized pronunciation for ${result.item.hanzi}.`,
-      alternates: { canonical: `/word/${encodeURIComponent(result.item.slug)}/practice` },
+      ...(result.item.id.startsWith("hsk3.") ? { robots: { index: false, follow: true } } : {}),
+      alternates: { canonical: `/word/${encodeURIComponent(result.item.id)}/practice` },
     }
-    : { title: "Word practice | HSKKit" };
+    : { title: "Word practice | HSKKit", robots: { index: false, follow: false } };
 }
 
 export default async function WordPracticePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const result = await getPublishedWordBySlug(decodeURIComponent(slug));
   if (result.status !== "published") notFound();
-  const context = await getDictionaryLearningContext(result.item.id);
+  const context = await getDictionaryLearningContext(result.item.id, "practice");
   if (!context) notFound();
   const exercises = buildDictionaryPractice(context.current, context.candidates);
 

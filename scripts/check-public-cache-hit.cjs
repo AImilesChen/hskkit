@@ -9,8 +9,8 @@ const {unstable_startWorker}=require('wrangler');
 const {publicDocumentPath,publicToolPaths}=require('../src/lib/runtime/public-page-delivery.ts');
 const common={compatibilityDate:'2026-05-24',compatibilityFlags:['nodejs_compat','global_fetch_strictly_public'],sendMetrics:false,envFiles:[],dev:{remote:false,persist:path.join(T,'state'),server:{port:0},inspector:{hostname:'127.0.0.1',port:0},watch:false,liveReload:false,logLevel:'info'}};
 const checkStarted=Date.now();
-const wordRoutes=['/word/hsk2025.word.l1.0102.v1','/word/hsk2025.word.l1.0102.v1/practice','/word/hsk2025.word.l4.1763.v1','/word/hsk2025.word.l6.3727.v1','/word/hsk2025.word.l7.09094.v1/practice','/word/xue-xi'];
-const legacyDetailRoutes=['/word/hsk3.word.l1.0035.v1','/word/hsk3.word.l2.0563.v1','/word/hsk3.word.l3.0309.v1','/word/hsk3.word.l4.0049.v1','/word/hsk3.word.l5.0425.v1'];
+const wordRoutes=['/word/hsk2025.word.l1.0102.v1','/word/hsk2025.word.l1.0102.v1/practice','/word/hsk2025.word.l4.1763.v1','/word/hsk2025.word.l6.3727.v1','/word/hsk2025.word.l7.09094.v1/practice','/word/xue-xi','/word/hsk3.word.l4.0672.v1/practice'];
+const legacyDetailRoutes=['/word/hsk3.word.l1.0035.v1','/word/hsk3.word.l2.0001.v1','/word/hsk3.word.l3.0001.v1','/word/hsk3.word.l4.0049.v1','/word/hsk3.word.l5.0425.v1'];
 const characterRoutes=['/character/学','/character/半','/character/爱','/character/餐'];
 const studyRoutes=Array.from({length:7},(_,i)=>`/vocabulary/${i+1}`);
 const assetRoutes=[...wordRoutes,...legacyDetailRoutes,...characterRoutes,...studyRoutes];
@@ -30,7 +30,7 @@ async function checkedFetch(worker,url,init){
  // POST rejections do not consume a request body; reusing that emulator socket
  // can otherwise stall the following cookie-bearing GET before dispatch.
  headers.set('connection','close');
- const result=await bounded(url,fetch(target,{...init,headers,redirect:'follow'}));
+ const result=await bounded(url,fetch(target,{...init,headers,redirect:init?.redirect ?? 'follow'}));
  assert.equal(new URL(result.url).origin,target.origin,'Local verification left its isolated HTTP listener');
  progress('received '+result.status+' '+url);return result;
 }
@@ -120,7 +120,18 @@ async function discard(response){if(response.body)await bounded('drain response 
   assert.equal(campaign.headers.get('x-local-next-dispatched'),null);
   assert.deepEqual(Buffer.from(await campaign.arrayBuffer()),fs.readFileSync(path.join(probeAssets,campaignTarget.slice(1)+'.html')));
   checks.push({route:campaignRoute,status:200,delivery:'native-static-asset',campaignQuery:true,exactBuiltBytes:true});
-  const missingDocument=await checkedFetch(worker,'http://localhost'+publicDocumentPath('/word/hsk3.word.l7.1831.v1'));
+  for (const suffix of ['', '/practice']) {
+    const old = '/word/hsk3.word.l7.5090.v1' + suffix;
+    for (const route of suffix ? [old] : [old, publicDocumentPath(old)]) {
+      const r = await checkedFetch(worker, 'http://localhost' + route + '?utm_source=check', {redirect:'manual'});
+      assert.equal(r.status, 301, route);
+      const location = new URL(r.headers.get('location'), r.url);
+      assert.equal(location.pathname + location.search, '/word/hsk2025.word.l7.10395.v1' + suffix + '?utm_source=check');
+      assert.equal(r.headers.get('x-local-next-dispatched'), '0');
+      await discard(r);
+    }
+  }
+  const missingDocument=await checkedFetch(worker,'http://localhost'+publicDocumentPath('/word/hsk3.word.l7.9999.v1'));
   assert.equal(missingDocument.status,404);assert.match(missingDocument.headers.get('x-robots-tag'),/noindex/);
   assert.equal(await missingDocument.text(),fs.readFileSync(path.join(S,'.next/server/app/_not-found.html'),'utf8'));
   const deniedDocument=await checkedFetch(worker,'http://localhost/_hskkit-public/denied');
@@ -171,8 +182,8 @@ async function discard(response){if(response.body)await bounded('drain response 
   for(const query of ['?x=1','?_rsc=fixture']){const r=await checkedFetch(worker,'http://localhost/chinese-course-tests'+query);assert.equal(r.status,200);await discard(r);}
   progress('RSC response');const flight=await checkedFetch(worker,'http://localhost/chinese-course-tests?_rsc=fixture',{headers:{rsc:'1','next-router-prefetch':'1'}});assert.equal(flight.status,200);assert.ok(flight.headers.get('content-type')?.includes('text/x-component'));await discard(flight);
   progress('missing word document bypasses Next');
-  for(const route of ['/word/hsk3.word.l7.1831.v1','/word/hsk3.word.l7.1831.v1/practice',
-   '/word/hsk3.word.l5.0860.v1/practice','/word/hsk3.word.l1.0421.v1/practice']){
+  for(const route of ['/word/hsk3.word.l7.9999.v1','/word/hsk3.word.l7.9999.v1/practice',
+   '/word/hsk3.word.l5.9999.v1/practice','/word/hsk3.word.l1.9999.v1/practice']){
    const response=await checkedFetch(worker,'http://localhost'+route);
    assert.equal(response.status,404);assert.equal(response.headers.get('x-local-next-dispatched'),'0');
    assert.match(response.headers.get('x-robots-tag'),/noindex/);

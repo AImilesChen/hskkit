@@ -72,7 +72,7 @@ test("2B persists PackPurchase separately from subscription entitlement", async 
 test("2B Store is public/indexable while orders, exports and checkout results are noindex", async () => {
   const [store, sitemap, orders, exportsPage, checkoutSuccess, checkoutCancel] = await Promise.all([
     read("src/app/store/page.tsx"),
-    read("src/app/sitemap.ts"),
+    read("src/app/site-map.ts"),
     read("src/app/orders/page.tsx"),
     read("src/app/exports/page.tsx"),
     read("src/app/checkout/success/page.tsx"),

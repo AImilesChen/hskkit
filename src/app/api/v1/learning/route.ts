@@ -385,7 +385,7 @@ async function postLearning(req: NextRequest) {
 
   if (action === "dictionary_playback_start" || action === "dictionary_playback_complete") {
     const assetId = short(payload.assetId, 120);
-    const context = assetId ? await getDictionaryLearningContext(assetId) : null;
+    const context = assetId ? await getDictionaryLearningContext(assetId, "practice") : null;
     if (!context?.current.audioAsset) return errorResponse("INVALID_DICTIONARY_PLAYBACK", 422);
     const exerciseKey = `dictionary:${context.current.assetId}:listening`;
     try {
@@ -541,7 +541,7 @@ async function postLearning(req: NextRequest) {
         const assetId = short(payload.assetId, 120);
         const mode = short(payload.mode, 20);
         const answer = short(payload.answer, 8);
-        const context = assetId ? await getDictionaryLearningContext(assetId) : null;
+        const context = assetId ? await getDictionaryLearningContext(assetId, "practice") : null;
         if (!context || !mode || !answer) throw new Error("INVALID_DICTIONARY_PRACTICE");
         const exercise = resolveDictionaryPractice(context.current, context.candidates, mode, answer);
         if (exercise.mode === "listening") {

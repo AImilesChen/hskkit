@@ -37,9 +37,6 @@ export const metadata: Metadata = {
   title: "HSKKit | Free HSK Vocabulary, Practice Tests & Level Guides",
   description:
     "Free HSK study guides with vocabulary lists, sample tests, and level-by-level roadmaps. Start with a quick self-check and know what to study next.",
-  alternates: {
-    canonical: "https://hskkit.com",
-  },
   openGraph: {
     title: "Prepare for Your HSK Exam with Free Study Guides & Practice Tests",
     description:

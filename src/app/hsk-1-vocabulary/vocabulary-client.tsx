@@ -71,7 +71,7 @@ export default function VocabularyClient() {
             <a href="/hsk-1-practice-test" className="btn btn-primary">
               Try HSK 1 practice
             </a>
-            <a href="/hsk-level-test" className="btn btn-secondary">
+            <a href="/hsk-placement-test" className="btn btn-secondary">
               Check your level
             </a>
           </div>

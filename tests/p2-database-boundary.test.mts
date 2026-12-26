@@ -21,7 +21,7 @@ const publicContentRuntimeFiles = [
   "../src/app/api/v1/catalog/words/route.ts",
   "../src/app/api/v1/dictionary/suggestions/route.ts",
   "../src/app/api/v1/dictionary/characters/route.ts",
-  "../src/app/sitemap.ts",
+  "../src/app/site-map.ts",
 ];
 
 test("public content runtime has no user D1 dependency", async () => {

@@ -10,7 +10,7 @@ const footer = read("../src/app/site-footer.tsx");
 const studyShell = read("../src/app/components/study-shell.tsx");
 const comparison = read("../src/app/hsk-2-0-vs-3-0/page.tsx");
 const middleware = read("../src/middleware.ts");
-const sitemap = read("../src/app/sitemap.ts");
+const sitemap = read("../src/app/site-map.ts");
 
 function expectInOrder(source: string, markers: string[]) {
   let cursor = -1;

@@ -36,6 +36,6 @@ test("formal status rejects levels outside HSK 3.0", () => {
 });
 
 test("sitemap excludes legacy sample vocabulary routes before adding formal published levels", () => {
-  const source = fs.readFileSync(new URL("../src/app/sitemap.ts", import.meta.url), "utf8");
+  const source = fs.readFileSync(new URL("../src/app/site-map.ts", import.meta.url), "utf8");
   assert.match(source, /sitemapContentRoutes\(\)\.filter\(\(route\) => !route\.startsWith\("\/vocabulary\/"\)\)/);
 });

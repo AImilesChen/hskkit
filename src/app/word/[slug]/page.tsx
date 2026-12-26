@@ -1,3 +1,5 @@
+import { characterLink } from "@/lib/dictionary/character-link";
+import { replacementId } from "../../../lib/content/legacy-word-redirect";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -61,7 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: word.example
       ? `${word.hanzi} means ${word.meaning}. Read an example and continue with HSK ${word.level} practice. ${audioDescription}`
       : `${word.hanzi} means ${word.meaning}. Save the word and continue with HSK ${word.level} practice. ${audioDescription}`,
-    alternates: { canonical: `/word/${word.slug}` },
+    alternates: { canonical: `/word/${replacementId(word.slug) ?? word.slug}` },
   };
 }
 
@@ -90,7 +92,7 @@ export default async function WordPage({ params }: Props) {
     name: word.hanzi,
     inDefinedTermSet: `https://hskkit.com/vocabulary/${word.level}`,
     description: word.meaning,
-    url: `https://hskkit.com/word/${word.slug}`,
+    url: `https://hskkit.com/word/${replacementId(word.slug) ?? word.slug}`,
   };
 
   return <StudyPage>
@@ -114,12 +116,12 @@ export default async function WordPage({ params }: Props) {
             <p className="dictionary-section-label">At a glance</p>
             <h2 id="characters-title">{characters.length === 1 ? "Character details" : "Character breakdown"}</h2>
             <ul>{characters.map(character => <li key={character.hanzi}>
-              <Link href={`/character/${encodeURIComponent(character.hanzi)}`} aria-label={`${character.hanzi}: character details`}><span lang="zh-Hans" className="dictionary-learning-hanzi">{character.hanzi}</span><span><span>Radical <b lang="zh-Hans" className="dictionary-learning-hanzi">{character.radical || "—"}</b></span><span>{character.strokes > 0 ? `${character.strokes} strokes` : "Stroke count unavailable"}</span></span><span aria-hidden="true">→</span></Link>
+              <Link href={characterLink(character.hanzi)} aria-label={`${character.hanzi}: character details`}><span lang="zh-Hans" className="dictionary-learning-hanzi">{character.hanzi}</span><span><span>Radical <b lang="zh-Hans" className="dictionary-learning-hanzi">{character.radical || "—"}</b></span><span>{character.strokes > 0 ? `${character.strokes} strokes` : "Stroke count unavailable"}</span></span><span aria-hidden="true">→</span></Link>
             </li>)}</ul>
             <p>Open a character for its structure and connected words.</p>
           </aside>}
         </div>
-        <div className="dictionary-entry-actions"><DictionaryWordActions assetId={word.id} level={word.level} /></div>
+        <div className="dictionary-entry-actions"><DictionaryWordActions assetId={word.id} practiceAssetId={replacementId(word.id)} level={word.level} /></div>
       </article>
 
       {studySectionCount >= 3 && <nav aria-label="On this page" className="dictionary-section-nav">

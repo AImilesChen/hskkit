@@ -186,7 +186,7 @@ export default function PracticeTest({
         level < 5
           ? `Excellent! You're ready for HSK ${level + 1}.`
           : "Excellent! You have a strong command of HSK 5 material.";
-      nextHref = level < 5 ? `/hsk-${level + 1}-practice-test` : `/hsk-5-vocabulary`;
+      nextHref = level < 5 ? `/hsk-${level + 1}-practice-test` : `/vocabulary/5`;
       nextLabel = level < 5 ? `Try HSK ${level + 1} Practice Test` : "Review HSK 5 Vocabulary";
     } else if (accuracy >= 70) {
       recommendation = `Good progress! Keep practicing HSK ${level} to solidify your skills.`;
@@ -204,7 +204,7 @@ export default function PracticeTest({
         level > 1
           ? `Consider reviewing HSK ${level - 1} material first to build a stronger foundation.`
           : `Keep practicing! Focus on HSK 1 vocabulary and basic sentence patterns.`;
-      nextHref = level > 1 ? `/hsk-${level - 1}-vocabulary` : `/hsk-1-vocabulary`;
+      nextHref = level > 1 ? `/vocabulary/${level - 1}` : `/vocabulary/1`;
       nextLabel = level > 1 ? `Review HSK ${level - 1} Vocabulary` : "Review HSK 1 Vocabulary";
     }
 

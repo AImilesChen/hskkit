@@ -66,7 +66,7 @@ function preparePublicPageDelivery(root, { verify = false } = {}) {
   assert.equal(proofBuild, build, 'Cannot package documents from a different build');
   const { pairedSlugs, legacyDetails } = wordBuildRoutes(root);
   const characters = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/dictionary/character-prebuild-slugs.json'), 'utf8'));
-  const redirects = JSON.parse(fs.readFileSync(path.join(root, 'src/lib/content/legacy-word-redirects.json'), 'utf8'));
+  const { legacyWordRedirect } = require('../src/lib/content/legacy-word-redirect.ts');
   const routeGroups = {
     guides: [...publicStudyPaths, ...publicGuidePaths],
     tools: publicToolPaths,
@@ -83,7 +83,7 @@ function preparePublicPageDelivery(root, { verify = false } = {}) {
       assert.ok(publicDocumentRoute(route), `Unsupported public document URL: ${route}`);
       // Existing redirects, intentionally withdrawn URLs and aliases which
       // redirect must always reach the original middleware.
-      if (Object.hasOwn(redirects, route) || route === '/word/withdrawn-sample' || route === '/character/撤') continue;
+      if (legacyWordRedirect(route) || route === '/word/withdrawn-sample' || route === '/character/撤') continue;
       const entry = manifest.routes[route] || manifest.routes[encodeURI(route)];
       assert.equal(entry?.initialRevalidateSeconds, false, `Document is not immutable: ${route}`);
       const source = path.join(output, 'cache', build, `${route === '/' ? 'index' : route.slice(1)}.cache`);

@@ -7,7 +7,7 @@ function wordBuildRoutes(root) {
   const read = file => JSON.parse(fs.readFileSync(path.join(root, 'src/lib', file), 'utf8'));
   const pairedSlugs = read('dictionary/word-prebuild-slugs.json');
   const legacyDetails = retainedWordDetailSlugs(read('runtime/word-route-validity.json'), pairedSlugs);
-  const redirects = read('content/legacy-word-redirects.json');
+  const { replacementId } = require('../src/lib/content/legacy-word-redirect.ts');
   assert.ok(pairedSlugs.length > 0 && pairedSlugs.length <= 15000);
   const entries = [
     ...pairedSlugs.flatMap(slug => [
@@ -20,8 +20,8 @@ function wordBuildRoutes(root) {
   for (const slug of [...pairedSlugs, ...legacyDetails]) {
     assert.match(slug, /^(?:[a-z]+(?:-[a-z]+)*|(?:hsk3|hsk2025)\.word\.l[1-7]\.\d{4,5}\.v\d+)$/);
   }
-  for (const slug of legacyDetails) {
-    assert.ok(!Object.hasOwn(redirects, `/word/${slug}`), `New static detail conflicts with an existing redirect: ${slug}`);
+  for (const slug of pairedSlugs) {
+    assert.ok(!replacementId(slug), `Redirects must not be prebuilt as practice pages: ${slug}`);
   }
   return { entries, pairedSlugs, legacyDetails };
 }

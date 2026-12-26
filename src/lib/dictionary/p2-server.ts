@@ -20,8 +20,8 @@ export function catalogRowToPracticeWord(row: CatalogSearchRow): DictionaryPract
   };
 }
 
-export const getDictionaryLearningContext = cache(async (assetId: string) => {
-  const context = findPublicCatalogWordLearningContext(assetId);
+export const getDictionaryLearningContext = cache(async (assetId: string, purpose: "learning" | "practice" = "learning") => {
+  const context = findPublicCatalogWordLearningContext(assetId, purpose);
   if (!context) return null;
   return {
     current: catalogRowToPracticeWord(context.current),

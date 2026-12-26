@@ -220,9 +220,25 @@ export function suggestPublicCatalogWords(input: {
     .map(({ word }) => word);
 }
 
-export function findPublicCatalogWordLearningContext(assetId: string) {
+export function findPublicCatalogWordLearningContext(assetId: string, purpose: "learning" | "practice" = "learning") {
   const current = wordById.get(assetId);
-  if (!current) return null;
+  if (!current) {
+    // Only standalone practice can use retired content. Today, Saved and batch
+    // mutations keep their original release and progress validation.
+    if (purpose !== "practice") return null;
+    const retained = legacyWordById.get(assetId);
+    if (!retained) return null;
+    const pool = wordsByLevel.get(retained.level_band) ?? [];
+    const candidates: IndexedWord[] = [];
+    const start = Number(assetId.split(".")[3]);
+    for (let i = 0; i < pool.length && candidates.length < 8; i++) {
+      const other = pool[(start + i) % pool.length];
+      if (other.hanzi === retained.hanzi || other.pinyin === retained.pinyin || other.meaning === retained.meaning
+        || candidates.some(word => word.hanzi === other.hanzi || word.meaning === other.meaning)) continue;
+      candidates.push(other);
+    }
+    return { current: retained, candidates, nextWord: null, toneComparisons: [] };
+  }
   const levelWords = wordsByLevel.get(current.level_band) ?? [];
   const currentIndex = wordPositionWithinLevel.get(current.id) ?? -1;
   const candidates = Array.from({ length: Math.min(8, Math.max(0, levelWords.length - 1)) }, (_, offset) =>

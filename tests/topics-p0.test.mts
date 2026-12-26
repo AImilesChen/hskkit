@@ -118,7 +118,7 @@ test("P0 topic pages expose SEO, breadcrumbs, readable production cards, real wo
   const index = read("../src/app/topics/page.tsx");
   const card = read("../src/app/topics/topic-card.tsx");
   const detail = read("../src/app/topics/[slug]/page.tsx");
-  const sitemap = read("../src/app/sitemap.ts");
+  const sitemap = read("../src/app/site-map.ts");
   assert.match(index, /canonical:\s*"\/topics"/);
   assert.match(index, /Learn Chinese through real-life topics/);
   assert.match(index, /href="#all-topics-title"/);

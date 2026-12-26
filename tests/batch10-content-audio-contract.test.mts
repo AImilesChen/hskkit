@@ -38,13 +38,13 @@ test("formal AudioAsset release contains word sentence and context assets with l
 test("Dictionary Word Character Grammar and Reading are gated by the active formal catalog", async () => {
   const dictionary = await source("src/lib/dictionary/catalog.ts");
   const learning = await source("src/lib/learning/step7-content.ts");
-  const sitemap = await source("src/app/sitemap.ts");
+  const sitemap = await source("src/app/site-map.ts");
   assert.match(dictionary, /runtime-content-index\.json/);
   assert.match(dictionary, /runtimeIndex\.releaseId/);
   assert.doesNotMatch(dictionary, /content\/catalog\.json/);
   assert.match(learning, /\.\/step7-release/);
   assert.doesNotMatch(learning, /content\/published-content|content\/catalog\.json/);
-  assert.match(sitemap, /publishedGrammarLessons/);
+  assert.match(sitemap, /GRAMMAR_CURRICULUM/);
   assert.match(sitemap, /publishedReadingLessons/);
 });
 
@@ -87,7 +87,7 @@ test("audio issue reporting is persisted and does not mutate learning state", as
 });
 
 test("sitemap excludes private noindex application routes", async () => {
-  const sitemap = await source("src/app/sitemap.ts");
+  const sitemap = await source("src/app/site-map.ts");
   assert.doesNotMatch(sitemap, /"\/today"/);
   assert.doesNotMatch(sitemap, /"\/mistakes"/);
   assert.doesNotMatch(sitemap, /"\/account"/);

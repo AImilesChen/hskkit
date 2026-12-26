@@ -121,6 +121,12 @@ jobs:
         run: |
           git diff --exit-code HEAD^ HEAD -- src/app src/middleware.ts public content next.config.ts open-next.config.ts package.json package-lock.json wrangler.jsonc wrangler.commercial-worker.jsonc
           node node_modules/typescript/bin/tsc --noEmit --incremental false
+      - name: Verify SEO routing, practice and sitemap coverage
+        run: |
+          python scripts/content/build-seo-index.py --check
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content/build-word-routing.mts
+          git diff --exit-code -- src/lib/runtime src/lib/dictionary/word-prebuild-slugs.json
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/seo-index-repair.test.mts tests/sitemap-runtime-safety.test.mts tests/seo-build-gate.test.cjs
       - name: Verify complete public word assets and retained word routing
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/compact-public-word-manifest.test.cjs tests/public-word-assets.test.mts tests/prepare-public-word-assets.test.cjs tests/word-cache-release.test.mts tests/word-detail-lightweight-data.test.mts tests/dictionary-p2-learning-loop.test.mts tests/hsk1-vocabulary-landing.test.mts tests/hsk2-vocabulary-landing.test.mts tests/hsk3-vocabulary-landing.test.mts tests/hsk4-vocabulary-landing.test.mts tests/hsk5-vocabulary-landing.test.mts tests/hsk6-vocabulary-landing.test.mts tests/hsk789-vocabulary-landing.test.mts
       - name: Verify admin dashboard, private access and reporting snapshots
@@ -161,6 +167,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion
+          node scripts/check-seo-links.cjs
           node scripts/patch-open-next-email.mjs
           node scripts/prepare-public-word-assets.cjs
       - name: Preserve current production layout and learning code for this CPU-only release
