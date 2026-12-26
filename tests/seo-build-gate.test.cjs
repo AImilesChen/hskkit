@@ -31,3 +31,20 @@ test("link audit requires the full manifest from this exact build, even after Wo
   assert.deepEqual(buildRoutes(read, "current"), routes);
   assert.throws(() => buildRoutes(read, "previous"), /Stale full prerender/);
 });
+
+test("bounded link deduplication releases prior documents without skipping late failures", () => {
+  const { execFileSync } = require("node:child_process");
+  execFileSync(process.execPath, ["--max-old-space-size=64", "-e", `
+    const {createAudit} = require("./scripts/check-seo-links.cjs");
+    const audit = createAudit(new Set(["/levels"]), []);
+    const padding = "学".repeat(35000);
+    for (let i = 0; i < 9000; i++) {
+      audit.html("/levels", '<a href="/levels?source=' + i + '">Link</a>' + padding, false);
+    }
+    audit.finish();
+    const assert = require("node:assert/strict");
+    assert.equal(audit.links, 9000);
+    audit.html("/levels", '<a href="/missing">Missing</a>', false);
+    assert.throws(() => audit.finish(), /Missing target/);
+  `], {cwd: require("node:path").resolve(__dirname, "..")});
+});

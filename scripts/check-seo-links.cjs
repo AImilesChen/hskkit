@@ -14,17 +14,23 @@ function localPath(href, from) {
 
 function createAudit(routes, dynamic) {
   const errors = new Set();
+  // V8 can keep an entire HTML document alive via a captured substring.
+  // Keep only copied route bytes and bound the deduplication window.
   const checked = new Set();
+  let links = 0;
+  const report = message => {
+    if (errors.size < 25) errors.add(message);
+  };
   const redirects = new Set(["/hsk-levels", "/hsk-level-test", "/new-hsk-3-0"]);
   function inspect(route, from, sitemap = false) {
     if (redirects.has(route) || /^\/hsk-[1-6]-vocabulary$/.test(route) || legacyWordRedirect(route)) {
-      errors.add(`Redirected link: ${route} from ${from}`);
+      report(`Redirected link: ${route} from ${from}`);
     } else if (route === "/word/withdrawn-sample" || route === "/character/撤"
       || (!routes.has(route) && (/^\/(word|character)\//.test(route) || !dynamic.some(pattern => pattern.test(route))))) {
-      errors.add(`Missing target: ${route} from ${from}`);
+      report(`Missing target: ${route} from ${from}`);
     }
     if (sitemap && /^\/(?:api|login|account|checkout|dashboard|admin|today|review|mock|exports)(?:\/|$)/.test(route))
-      errors.add(`Non-public sitemap URL: ${route}`);
+      report(`Non-public sitemap URL: ${route}`);
   }
   function html(from, text, listed) {
     if (listed) {
@@ -32,22 +38,27 @@ function createAudit(routes, dynamic) {
       const canonical = [...head.matchAll(/<link\b[^>]*\brel="canonical"[^>]*>/gi)];
       const href = canonical[0]?.[0].match(/\bhref="([^"]+)"/i)?.[1];
       if (canonical.length !== 1 || !href || (!href.startsWith(origin + "/") && href !== origin)
-        || localPath(href, from) !== from || /[?#]/.test(href)) errors.add(`Incorrect canonical: ${from} -> ${href}`);
-      if (/<meta\b[^>]*name="(?:robots|googlebot)"[^>]*noindex/i.test(head)) errors.add("Noindex in sitemap: " + from);
+        || localPath(href, from) !== from || /[?#]/.test(href)) report(`Incorrect canonical: ${from} -> ${href}`);
+      if (/<meta\b[^>]*name="(?:robots|googlebot)"[^>]*noindex/i.test(head)) report("Noindex in sitemap: " + from);
     }
     for (const match of text.matchAll(/<a\s[^>]*?\bhref="([^"]+)"/gi)) {
       const href = match[1];
-      if (href.startsWith("#") || checked.has(href)) continue;
+      if (href.startsWith("#")) continue;
+      links++;
+      if (checked.has(href)) continue;
       const target = localPath(href, from);
       if (!target || /^\/(?:api|_next)\//.test(target)) continue;
-      if (href.startsWith("/")) checked.add(href);
+      if (href.startsWith("/") && href.length < 2048) {
+        if (checked.size >= 4096) checked.clear();
+        checked.add(Buffer.from(href, "utf8").toString("utf8"));
+      }
       inspect(target, from);
     }
   }
   function finish() {
     assert.equal(errors.size, 0, [...errors].slice(0, 25).join("\n"));
   }
-  return { inspect, html, finish, checked };
+  return { inspect, html, finish, get links() { return links; } };
 }
 
 // The deploy build removes prebuilt word and character entries from the Worker
@@ -129,7 +140,7 @@ function run(root) {
   }
   assert.equal(words.size, 0, "Missing public word HTML: " + [...words].slice(0,5).join(", "));
   audit.finish();
-  console.log({ pages, sitemap: listed.size, internalLinks: audit.checked.size });
+  console.log({ pages, sitemap: listed.size, linksScanned: audit.links });
 }
 
 module.exports = { createAudit, buildRoutes };
