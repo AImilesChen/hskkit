@@ -1,5 +1,6 @@
 "use client";
 
+import { trackConversion } from "@/lib/google-analytics";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AudioPlaybackControl } from "../../../components/audio-playback-control";
@@ -109,6 +110,7 @@ export function WordPracticeClient({ word, exercises }: { word: DictionaryPracti
       });
       setView(body);
       setFeedback(body.feedback);
+      if (body.feedback) trackConversion("word_practice_answered");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Your answer could not be saved.");
     } finally {

@@ -32,6 +32,14 @@ export function studyContext(word: StudyWord) {
   };
 }
 
+const wordSearchHints = new Map([
+  ["中华民族", "Chinese nation. 中华 refers to China and 民族 to a people"],
+  ["嘴", "mouth (zuǐ, third tone), unlike 最 (zuì, most)"],
+  ["最", "most, as in 最好 (best). Compare 嘴 (zuǐ, mouth)"],
+  ["醉", "drunk, as in 喝醉 (get drunk). Compare 罪 (crime)"],
+  ["罪", "crime or guilt. Compare 醉 (drunk), also pronounced zuì"],
+]);
+
 export function wordSearchMetadata(word: StudyWord) {
   const label = word.hanzi + " (" + word.pinyin + ")";
   const level = "HSK " + (word.level >= 7 ? "7–9" : word.level);
@@ -45,6 +53,8 @@ export function wordSearchMetadata(word: StudyWord) {
   const start = label + " · " + level + " · ";
   const example = word.examples[0];
   const choices = [senses.slice(0, 2).join(", ") || gloss, gloss];
+  const distinction = wordSearchHints.get(word.hanzi);
+  if (distinction) choices.unshift(distinction);
   if (example) {
     // Keep both sides of the example whenever possible. Omit a secondary
     // definition before dropping the translation. Never cut a sentence in half.

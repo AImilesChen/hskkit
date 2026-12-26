@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StudyPage } from "@/app/components/study-shell";
 import { estimateReadingMinutes, extractBlogFaqs, extractBlogHeadings, markdownToSafeHtml } from "@/lib/blog/domain";
-import { blogLearningActions, recommendedBlogLearningAction } from "@/lib/blog/learning-actions";
+import { articlePresentation, blogLearningActions, recommendedBlogLearningAction } from "@/lib/blog/learning-actions";
 import { blogMediaUrl, getPublishedBlogPostBySlug, listRelatedBlogPosts } from "@/lib/blog/repository";
 import { guideNextSteps } from "@/lib/guides/catalog";
 import { siteName, siteOrganization } from "@/lib/site-identity";
@@ -18,29 +18,31 @@ const dateLabel = (value?: string) => value ? new Date(value).toLocaleDateString
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getPublishedBlogPostBySlug(slug);
+  const stored = await getPublishedBlogPostBySlug(slug);
+  const post = stored && articlePresentation(stored);
   if (!post) return { title: "Article not found | HSKKit", robots: { index: false, follow: false } };
   const image = post.featuredImageKey ? absolute(blogMediaUrl(post.featuredImageKey)) : absolute("/og-image.png");
   return {
-    title: `${post.title} | HSKKit Blog`,
+    title: `${post.searchTitle} | HSKKit Blog`,
     description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: { title: post.title, description: post.excerpt, url: `/blog/${post.slug}`, siteName, type: "article", publishedTime: post.publishedAt, modifiedTime: post.updatedAt, images: [{ url: image, alt: post.featuredImageAlt || post.title }] },
-    twitter: { card: "summary_large_image", title: post.title, description: post.excerpt, images: [image] },
+    openGraph: { title: post.searchTitle, description: post.excerpt, url: `/blog/${post.slug}`, siteName, type: "article", publishedTime: post.publishedAt, modifiedTime: post.updatedAt, images: [{ url: image, alt: post.featuredImageAlt || post.title }] },
+    twitter: { card: "summary_large_image", title: post.searchTitle, description: post.excerpt, images: [image] },
   };
 }
 
 export default async function BlogArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const post = await getPublishedBlogPostBySlug(slug);
+  const stored = await getPublishedBlogPostBySlug(slug);
+  const post = stored && articlePresentation(stored);
   if (!post) notFound();
   const faqs = extractBlogFaqs(post.contentMarkdown);
   const bodyMarkdown = post.contentMarkdown.replace(/^#\s+.+\n+/, "").split(/\n##\s+(?:FAQ|Frequently asked questions)\s*\n/i)[0].trim();
   const headings = extractBlogHeadings(bodyMarkdown);
   const bodyHtml = markdownToSafeHtml(bodyMarkdown);
   const related = await listRelatedBlogPosts(post);
-  const actions = blogLearningActions(post.hskLevel);
-  const recommended = recommendedBlogLearningAction(post.hskLevel);
+  const actions = blogLearningActions(post.hskLevel, post.slug);
+  const recommended = recommendedBlogLearningAction(post.hskLevel, post.slug);
   const guideStep = guideNextSteps[post.slug];
   const nextGuides = guideStep ? (await Promise.all(guideStep.related.map(slug => getPublishedBlogPostBySlug(slug)))).filter(Boolean) : [];
   const levelName = post.hskLevel ? `HSK ${post.hskLevel >= 7 ? "7–9" : post.hskLevel}` : "All HSK levels";

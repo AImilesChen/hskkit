@@ -8,9 +8,9 @@ import { WorksheetTool } from "./worksheet-tool";
 export const metadata: Metadata = {
   metadataBase: new URL("https://hskkit.com"),
   title:
-    "Chinese Character Practice Sheet Generator — Tian Zi Ge (田字格) | HSKKit",
+    "Free Chinese Writing Practice Sheet Generator | HSKKit",
   description:
-    "Generate free Chinese character practice sheets with Tian Zi Ge (田字格) grids. Type any Chinese text, preview, and print in seconds. Perfect for HSK 1 learners, teachers, and parents.",
+    "Make printable Chinese handwriting worksheets from your own words. Choose a grid such as Tian Zi Ge (田字格), preview the sheet and print it for free.",
   alternates: {
     canonical:
       "https://hskkit.com/tools/chinese-character-practice-sheet-generator",

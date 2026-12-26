@@ -6,8 +6,8 @@ import { TestLandingEvents } from "../hsk-test-prep/test-landing-events";
 import "../hsk-test-prep/test-pages.css";
 
 export const metadata: Metadata = {
-  title: "Free HSK Placement Test – Find Your Starting Level | HSKKit",
-  description: "Find your Chinese learning starting point with 18–24 adaptive questions across vocabulary, grammar, reading and listening. Free, with no account required.",
+  title: "What Is My Chinese Level? Free HSK Placement Test | HSKKit",
+  description: "Answer 18–24 adaptive questions to find a starting HSK level. Get study suggestions for vocabulary, grammar, reading and listening. No account needed.",
   alternates: { canonical: "/hsk-placement-test" }, robots: { index: true, follow: true },
   openGraph: { title: "Find Your HSK Level | HSKKit", description: "An adaptive learning diagnostic with a practical next step.", url: "/hsk-placement-test", type: "website" },
 };

@@ -34,7 +34,7 @@ test("GSC totals come from property reports, not truncated or anonymized keyword
   assert.equal(report.previous.clicks, 8);
   assert.equal(report.keywords[0].value, 2);
   assert.deepEqual(report.trend.map(point => point.date), ["2026-11-17", "2026-11-23"]);
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 10);
   assert.ok(requests.every(request => request.dataState === "final"));
 });
 
@@ -53,8 +53,8 @@ test("GA4 uses distinct whole-period users and filtered organic sessions", async
   assert.equal(report.totals.organicSessions, 18);
   assert.equal(report.trend[0].date, "2026-11-21");
   assert.equal(report.timezone, "America/New_York");
-  assert.equal(reports.length, 6);
-  assert.equal(reports.filter(report => report.dimensionFilter).length, 2);
+  assert.equal(reports.length, 8);
+  assert.equal(reports.filter(report => report.dimensionFilter).length, 4);
 });
 
 test("provider errors never include raw response bodies or tokens", async () => {

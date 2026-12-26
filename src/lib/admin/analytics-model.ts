@@ -3,12 +3,23 @@ export type ReportDays = typeof REPORT_DAYS[number];
 export type Provider = "gsc" | "ga4";
 export type Totals = Record<string, number | null>;
 export type ReportRow = { label: string; value: number; secondary?: number };
+export type QueryGroup = "brand" | "generic" | "site";
+export type Opportunity = { query: string; page: string; clicks: number; impressions: number; position: number };
+export type OrganicLanding = {
+  page: string; sessions: number; referrals: number; learning: number; registrations: number; checkouts: number; payments: number;
+};
 export type Report = {
   provider: Provider; days: ReportDays;
   start: string; end: string; previousStart: string; previousEnd: string;
   timezone: string; totals: Totals; previous: Totals;
   trend: { date: string; value: number }[];
   keywords: ReportRow[]; pages: ReportRow[];
+  // Older snapshots do not contain the breakdowns.
+  segments?: Partial<Record<QueryGroup, Totals>>;
+  opportunities?: { lowCtr: Opportunity[]; nearTop: Opportunity[] };
+  declines?: { page: string; before: number; after: number }[];
+  organic?: { rows: OrganicLanding[]; eventsAvailable: boolean; limited: boolean };
+  outcomes?: { registrations: number; purchases: number; charges: number };
 };
 export type SourceState = {
   provider: Provider; configured: boolean;

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackConversion } from "@/lib/google-analytics";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -70,6 +71,7 @@ export function DictionaryWordActions({ assetId, practiceAssetId = assetId, leve
       const body = await response.json() as LearningView;
       if (!response.ok) throw new Error(body.message || "That action could not be saved.");
       setView(body);
+      if (action !== "save_word" || !saved) trackConversion(action);
       setMessage(action === "save_word"
         ? (!saved ? "Saved to your word list." : "Removed from saved words.")
         : action === "add_to_today" ? "Added to Today." : "Added to Review and ready now.");

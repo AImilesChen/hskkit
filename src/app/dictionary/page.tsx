@@ -10,7 +10,7 @@ const publishedWordCount = getHsk3LevelStatuses().filter((level) => level.level 
 const publishedCharacterCount = characterIndexMetadata.characterCount;
 
 const title = "Chinese-English Dictionary with Pinyin & HSK Levels — HSKKit";
-const description = `Search ${publishedWordCount.toLocaleString("en-US")} HSK words by Hanzi, pinyin or English. Explore meanings, pronunciation, HSK levels and ${publishedCharacterCount.toLocaleString("en-US")} characters by radical and strokes.`;
+const description = `Search ${publishedWordCount.toLocaleString("en-US")} HSK words by Chinese, pinyin or English. Check meanings, tones and examples, or browse ${publishedCharacterCount.toLocaleString("en-US")} characters by radical and strokes.`;
 export const metadata: Metadata = {
   title,
   description,

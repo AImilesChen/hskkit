@@ -3,8 +3,8 @@ import Link from "next/link";
 const learningWordPath = "/word/hsk2025.word.l1.0249.v1";
 const learningCharacterPath = "/character/%E5%AD%A6";
 const examples = [
-  { label: "Search with Chinese characters", query: "学习", explanation: "Enter the word you have seen in a lesson, message or text. The result gives its pinyin, English meanings and HSK level. Open 学习 to read the complete word entry.", tip: "If a word contains several characters, search the complete word first. Its meaning may be more useful than the meanings of its characters separately." },
-  { label: "Search with pinyin", query: "xue xi", explanation: "Use plain pinyin when you know the sound but cannot type the characters. This search includes 学习, shown with the tone marks xuéxí in the results.", tip: "Similar spellings can appear together. Compare the Chinese characters, tone marks and meanings before choosing an entry." },
+  { label: "Search with Chinese characters", query: "学习", explanation: "Enter the word you have seen in a lesson, message or text. The result gives its pinyin, English meanings and HSK level. Open 学习 to read the complete word entry.", tip: "下个月 (xià ge yuè) means “next month”. If a phrase has no entry, look up its parts. Here 下 means “next”, 个 is a measure word and 月 means “month”." },
+  { label: "Search with pinyin", query: "xue xi", explanation: "Use plain pinyin when you know the sound but cannot type the characters. This search includes 学习, shown with the tone marks xuéxí in the results.", tip: "Try zui. 嘴 (zuǐ) means “mouth”. 最 (zuì) means “most”, 醉 (zuì) means “drunk” and 罪 (zuì) means “crime”. Use context to tell them apart." },
   { label: "Search with an English meaning", query: "to study", explanation: "Start with a short English meaning when you want to find a Chinese word. An English search can return several possible translations, so check each result's Chinese spelling and part of speech.", tip: "For example, to study includes 学习. Read the word entry and its available examples to decide whether it fits the sentence you want to write." },
 ];
 const directories = [

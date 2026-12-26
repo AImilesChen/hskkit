@@ -7,8 +7,8 @@ import './tone-trainer.css';
 import './tone-workbench.css';
 
 export const metadata: Metadata = {
-  title: 'Chinese Tone Trainer — Free Mandarin Listening Practice | HSKKit',
-  description: 'Practise Mandarin tones with visual guides, side-by-side audio comparisons and free single- or two-syllable listening rounds. Check answers and revisit mistakes.',
+  title: 'Chinese Tone Practice: Mandarin Tone Trainer | HSKKit',
+  description: 'Compare Mandarin tones by ear, then practise single syllables and tone pairs. Check your answers and replay the sounds you missed for free.',
   alternates: { canonical: '/tools/chinese-tone-trainer' }, robots: { index: true, follow: true },
   openGraph: { title: 'Chinese Tone Trainer | HSKKit', description: 'Hear the difference. Build your confidence. Free Mandarin tone listening practice.', url: '/tools/chinese-tone-trainer', type: 'website' },
 };

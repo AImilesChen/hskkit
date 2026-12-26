@@ -5,8 +5,8 @@ import { strokeCounts } from "@/lib/strokes/domain";
 import StrokeTool from "./stroke-tool";
 import StrokeLessons from "./stroke-lessons";
 export const metadata: Metadata = {
-  title: "Chinese Stroke Order: Animated Guides & Writing Practice | HSKKit",
-  description: "Look up Chinese character stroke order, play an animation, practise drawing each stroke and create a printable handwriting worksheet.",
+  title: "Chinese Stroke Order Lookup & Writing Practice | HSKKit",
+  description: "Enter a Chinese character to see its stroke order. Replay the animation, draw each stroke and print a worksheet for handwriting practice.",
   alternates: { canonical: "/tools/chinese-stroke-order" },
 };
 export default function StrokeOrderPage() {

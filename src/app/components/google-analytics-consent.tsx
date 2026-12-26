@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
-import { setGoogleAnalyticsConsent } from "@/lib/google-analytics";
+import { consumeSignup, setGoogleAnalyticsConsent } from "@/lib/google-analytics";
 export function GoogleAnalyticsConsent({allowed}:{allowed:boolean}) {
-  useEffect(() => { setGoogleAnalyticsConsent(allowed); }, [allowed]);
+  useEffect(() => { setGoogleAnalyticsConsent(allowed); consumeSignup(allowed); }, [allowed]);
   return null;
 }

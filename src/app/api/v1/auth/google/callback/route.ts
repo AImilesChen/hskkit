@@ -58,6 +58,11 @@ export async function GET(request: Request) {
     });
     const session = await createAccountSession(account.userId);
     const response = privateRedirect(new URL(googleReturnDestination(returnTo, Boolean(jar.get(GUEST_COOKIE)?.value)), request.url));
+    // One short-lived, non-identifying signal for existing GA users. The
+    // browser rechecks the consent preference before reporting this event.
+    if (account.newlyCreated && jar.get("_ga")?.value) {
+      response.cookies.set("__Host-hskkit_registration", "1", { maxAge: 60, path: "/", secure: true, sameSite: "lax" });
+    }
     response.cookies.set(SESSION_COOKIE, session.sessionToken, {
       httpOnly: true,
       secure: true,

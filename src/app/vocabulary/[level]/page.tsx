@@ -58,7 +58,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const label = level === 7 ? "HSK 7–9" : `HSK ${level}`;
   if (level === 1) return {
     title: `HSK 1 Vocabulary List: ${status.wordCount} Words with Pinyin — HSKKit`,
-    description: `Learn ${status.wordCount} HSK 1 words with pinyin, English meanings and available audio. Browse the 2025 syllabus list, explore topic examples and practise with free flashcards.`,
+    description: `Learn ${status.wordCount} HSK 1 words from the 2025 syllabus. Search the list by pinyin, Chinese or English, listen where audio is available and practise with free flashcards.`,
     alternates: { canonical: "/vocabulary/1" },
     openGraph: { siteName, title: `HSK 1 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Explore beginner Chinese vocabulary, topic examples and a practical study guide.", url: "/vocabulary/1", type: "website" },
     twitter: { card: "summary_large_image", title: `HSK 1 Vocabulary: ${status.wordCount} Words with Pinyin`, description: "Browse the word list, read the study guide and practise with quick flashcards." },

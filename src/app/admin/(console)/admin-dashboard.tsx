@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { percentChange, REPORT_DAYS, type DashboardAnalytics, type ReportDays, type ReportRow, type SourceState } from "@/lib/admin/analytics-model";
+import { percentChange, REPORT_DAYS, type DashboardAnalytics, type Report, type Opportunity, type ReportDays, type ReportRow, type SourceState } from "@/lib/admin/analytics-model";
 import type { getAdminOverview } from "@/lib/admin/repository";
 
 type Operations = Awaited<ReturnType<typeof getAdminOverview>>;
@@ -42,6 +42,60 @@ function Ranking({ title, rows, primary, secondary, ready }: { title: string; ro
   return <article className="admin-board-panel"><header><h3>{title}</h3><span className="admin-muted">Top 10</span></header>{rows.length ? <div className="admin-compact-table"><table><thead><tr><th>{title.includes("关键词") ? "关键词" : "页面"}</th><th>{primary}</th>{secondary && <th>{secondary}</th>}</tr></thead><tbody>{rows.map((row, index) => <tr key={`${index}-${row.label}`}><td><span className="admin-rank-number">{index + 1}</span><span className="admin-rank-label" title={row.label}>{row.label.replace(/^https:\/\/hskkit.com/, "") || "/"}</span></td><td>{format(row.value)}</td>{secondary && <td>{format(row.secondary)}</td>}</tr>)}</tbody></table></div> : <div className="admin-small-empty">{ready ? "该周期没有可展示的记录。" : "连接并同步后显示真实数据。"}</div>}</article>;
 }
 
+function QueryPairs({ title, rows }: { title: string; rows: Opportunity[] }) {
+  return <details className="admin-trend-data">
+    <summary>{title}（{rows.length}）</summary>
+    {rows.length > 0 && <div className="admin-compact-table"><table>
+      <thead><tr><th>非品牌词</th><th>页面</th><th>展示</th><th>点击</th><th>点击率</th><th>平均排名</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.query + "|" + row.page}>
+        <td>{row.query}</td><td>{row.page}</td><td>{format(row.impressions)}</td><td>{format(row.clicks)}</td>
+        <td>{(100 * row.clicks / row.impressions).toFixed(2)}%</td><td>{row.position.toFixed(1)}</td>
+      </tr>)}</tbody>
+    </table></div>}
+  </details>;
+}
+
+function SearchBreakdown({ report }: { report: Report }) {
+  return <details className="admin-trend-data">
+    <summary>搜索来源、关键词机会与曝光下滑</summary>
+    <p className="admin-board-note">分组仅含 Google 可返回的查询，不包含匿名词。site: 为搜索操作符，单列展示。缺失数据用 — 表示。</p>
+    <div className="admin-compact-table"><table>
+      <thead><tr><th>查询类型</th><th>展示</th><th>点击</th><th>点击率</th><th>平均排名</th></tr></thead>
+      <tbody>{(["generic", "brand", "site"] as const).map(key => {
+        const totals = report.segments?.[key];
+        return <tr key={key}><td>{{generic: "非品牌词", brand: "HSKKit 品牌词", site: "site: 查询"}[key]}</td>
+          <td>{format(totals?.impressions)}</td><td>{format(totals?.clicks)}</td>
+          <td>{totals?.ctr != null && totals.impressions ? (100 * totals.ctr).toFixed(2) + "%" : "—"}</td>
+          <td>{totals?.position?.toFixed(1) ?? "—"}</td></tr>;
+      })}</tbody>
+    </table></div>
+    <p className="admin-board-note">从最多 1,000 组查询与页面中选出展示至少 20 次的非品牌词，每组按展示量列出前 10 项。</p>
+    {report.opportunities ? <>
+      <QueryPairs title="前 10 名且点击率低于 1%" rows={report.opportunities.lowCtr} />
+      <QueryPairs title="平均排名大于 10 至 20" rows={report.opportunities.nearTop} />
+    </> : <p>关键词与页面明细暂不可用。</p>}
+    <p className="admin-board-note">对比前一等长周期，仅比较两期前 500 个页面中都出现、上期展示至少 20 次的页面，包含所有查询。</p>
+    {report.declines ? <details className="admin-trend-data"><summary>展示下降至少 50%（{report.declines.length}）</summary>
+      <div className="admin-compact-table"><table><thead><tr><th>页面</th><th>上期展示</th><th>本期展示</th><th>降幅</th></tr></thead>
+        <tbody>{report.declines.map(row => <tr key={row.page}><td>{row.page}</td><td>{format(row.before)}</td><td>{format(row.after)}</td><td>{(100 - 100 * row.after / row.before).toFixed(1)}%</td></tr>)}</tbody>
+      </table></div></details> : <p>两期页面明细暂不可用。</p>}
+  </details>;
+}
+
+function LandingBreakdown({ report }: { report: Report }) {
+  const { organic, outcomes } = report;
+  return <details className="admin-trend-data">
+    <summary>自然搜索落地页与学习、注册、付款</summary>
+    <p className="admin-board-note">GA4 自然搜索前 20 个公开落地页。推荐点击统计博客推荐卡。学习包括单词答题与收藏、加入计划或复习、完成测试、声调练习、阅读和生成字帖。注册指新 Google 账号，付款只计商店实付回执。各列为已记录事件次数，受同意设置和上线日期影响，不代表独立人数或实际订单。</p>
+    {organic ? <><div className="admin-compact-table"><table>
+      <thead><tr><th>落地页</th><th>会话</th><th>推荐点击</th><th>学习</th><th>注册</th><th>发起结账</th><th>商店付款</th></tr></thead>
+      <tbody>{organic.rows.map(row => <tr key={row.page}><td>{row.page}</td><td>{format(row.sessions)}</td>
+        {(["referrals","learning","registrations","checkouts","payments"] as const).map(key => <td key={key}>{organic.eventsAvailable && (!organic.limited || row[key]) ? format(row[key]) : "—"}</td>)}</tr>)}</tbody>
+    </table></div>{organic.limited && <p>平台阈值或行数限制可能导致部分事件缺失。</p>}</> : <p>自然搜索落地页明细暂不可用。</p>}
+    <p className="admin-board-note">本站全渠道 · {report.start} 至 {report.end}（UTC） · 注册 {format(outcomes?.registrations)} · 商店实付订单 {format(outcomes?.purchases)} · 订阅扣款含续费 {format(outcomes?.charges)}。不归因到搜索，未取得的数据用 — 表示。</p>
+  </details>;
+}
+
 function sourceMessage(source: SourceState | undefined, storageReady: boolean) {
   if (!storageReady) return "汇总存储尚未启用";
   if (source?.error === "REPORT_ACCESS_DENIED") return "报表读取权限待确认";
@@ -78,7 +132,9 @@ export function AdminDashboardView({ days, setDays, analytics, operations, refre
     <div className="admin-inline-stats"><span>搜索点击率 <strong>{search ? `${((search.totals.ctr || 0) * 100).toFixed(2)}%` : "—"}</strong></span><span>平均排名 <strong>{search?.totals.position != null ? search.totals.position.toFixed(1) : "—"}</strong></span><span>活跃用户 <strong>{format(visits?.totals.activeUsers)}</strong></span><span>总访问次数 <strong>{format(visits?.totals.sessions)}</strong></span></div>
     <div className="admin-board-grid"><Ranking title="带来点击的关键词" rows={search?.keywords || []} primary="点击" secondary="展示" ready={Boolean(search)} /><Ranking title="Google 热门页面" rows={search?.pages || []} primary="点击" secondary="展示" ready={Boolean(search)} /></div>
     <p className="admin-board-note">关键词表只显示平台可返回的前 10 项，可能不包含匿名查询；不用于计算整体点击总量。</p>
+    {search?.segments && <SearchBreakdown report={search} />}
     <Ranking title="热门落地页" rows={visits?.pages || []} primary="会话" ready={Boolean(visits)} />
+    {visits && (visits.organic || visits.outcomes) && <LandingBreakdown report={visits} />}
     <div className="admin-board-section-title"><div><h3>本站运营</h3><p>当前生产数据 · 独立于 SEO 报表周期</p></div><Link href="/admin/users" prefetch={false}>管理用户 →</Link></div>
     <div className="admin-metrics" aria-busy={operations.loading}>{[
       ["累计注册 / Registrations", op?.registrations, op ? `近 24 小时 ${op.registrationsDay} · 近 7 天 ${op.registrationsWeek}` : "正在读取本站数据"],

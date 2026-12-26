@@ -9,7 +9,7 @@ import { MockPaperLinks } from "../components/mock-paper-links";
 import { FREE_MOCK_COUNT, TOTAL_MOCK_COUNT, EXTRA_MOCK_COUNT, MOCK_LEVEL_RANGE, MOCK_LEVELS, mockPaperHref } from "@/lib/formal-exams/offer";
 
 export const metadata: Metadata = {
-  title: "HSK Mock Exams & Free Skills Checks by Level | HSKKit",
+  title: "Free HSK Practice Tests & Timed Mock Exams | HSKKit",
   description: `Try ${FREE_MOCK_COUNT} free complete HSK mock papers or unlock all ${TOTAL_MOCK_COUNT} across ${MOCK_LEVEL_RANGE} with Pro. Choose a timed paper or a free 15-question skills check.`,
   alternates: { canonical: "/hsk-test-prep" },
   robots: { index: true, follow: true },

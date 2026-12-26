@@ -48,7 +48,7 @@ test("workerd accepts reporting requests and rejects redirects for every Google 
     assert.equal(data.results.length, 24);
     for (const result of data.results) {
       assert.equal(result.success, result.status === 200, JSON.stringify(result));
-      assert.equal(result.requests, result.operation === "gsc" ? 5 : result.operation === "ga4" ? 6 : 1);
+      assert.equal(result.requests, result.operation === "gsc" ? 10 : result.operation === "ga4" ? 8 : 1);
       if (result.status !== 200) assert.equal(result.error, result.operation === "exchange" ? "REPORT_ACCESS_DENIED" : "REPORT_PROVIDER_UNAVAILABLE");
     }
     assert.doesNotMatch(JSON.stringify(data), /fixture-secret|fixture-refresh|fixture-access|private fixture body|untrusted/);

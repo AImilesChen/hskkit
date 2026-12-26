@@ -121,7 +121,7 @@ export async function upsertGoogleAccount(profile: { sub: string; name: string; 
       db().prepare("UPDATE account_oauth_identities SET email=?,email_verified=?,updated_at=? WHERE provider='google' AND provider_subject=?").bind(profile.email ?? null, profile.emailVerified ? 1 : 0, timestamp, profile.sub),
       db().prepare("INSERT OR IGNORE INTO account_audit(id,user_id,action,resource_type,resource_id,result,idempotency_key,created_at) VALUES(?,?,'google_login','account',?,'success',?,?)").bind(crypto.randomUUID(), existing.user_id, existing.user_id, `google-login:${profile.sub}:${timestamp}`, timestamp),
     ]);
-    return account(existing);
+    return { ...account(existing), newlyCreated: false };
   }
   const userId = crypto.randomUUID();
   const displayName = profile.name.trim().slice(0, 60) || "HSKKit learner";
@@ -131,7 +131,7 @@ export async function upsertGoogleAccount(profile: { sub: string; name: string; 
     db().prepare("INSERT INTO learning_states(owner_id,state_json,revision,updated_at) VALUES(?,?,0,?)").bind(ownerId(userId), JSON.stringify(emptyLearningState()), timestamp),
     db().prepare("INSERT INTO account_audit(id,user_id,action,resource_type,resource_id,result,idempotency_key,created_at) VALUES(?,?,'google_account_created','account',?,'success',?,?)").bind(crypto.randomUUID(), userId, userId, `google-create:${profile.sub}`, timestamp),
   ]);
-  return { userId, displayName, timezone, status: "active", createdAt: timestamp, updatedAt: timestamp } satisfies Account;
+  return { userId, displayName, timezone, status: "active", createdAt: timestamp, updatedAt: timestamp, newlyCreated: true } satisfies Account & { newlyCreated: boolean };
 }
 
 export async function rotateSyncKey(userId: string) {

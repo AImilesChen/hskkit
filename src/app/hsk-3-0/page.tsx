@@ -19,8 +19,8 @@ const examWordCounts = [
 ] as const;
 
 export const metadata: Metadata = {
-  title: "HSK 3.0 Guide (2026): Exam Date, Syllabus & Word Counts | HSKKit",
-  description: "See the HSK 3.0 exam date, official 2025 syllabus and vocabulary counts. Study HSKKit's 2025-aligned HSK 1–6 and unified Advanced 7–9 vocabulary lists.",
+  title: "HSK 3.0 Vocabulary Lists by Level & Exam Syllabus | HSKKit",
+  description: "Compare HSK 1–6 word counts and the shared HSK 7–9 list. Check the 2025 syllabus, exam transition and the vocabulary list for your level.",
   alternates: { canonical: "/hsk-3-0" },
   openGraph: { title: "HSK 3.0 Guide (2026): Exam Date, Syllabus & Word Counts", description: "Official exam word counts, syllabus scope and a clear route to the right study material.", url: "https://hskkit.com/hsk-3-0", siteName, type: "article" },
 };

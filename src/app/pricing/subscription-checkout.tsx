@@ -1,5 +1,6 @@
 "use client";
 
+import { trackConversion } from "@/lib/google-analytics";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TOTAL_MOCK_COUNT, MOCK_HUB_HREF } from "@/lib/formal-exams/offer";
@@ -88,6 +89,7 @@ export default function SubscriptionCheckout({ planId, label, onBusyChange }: { 
       if (response.status === 401) { location.href = googleSignInHref(pricingReturnTo(planId)); return; }
       const target = switchYearly ? data.portalUrl : data.checkoutUrl;
       if (!response.ok || typeof target !== "string") throw new Error(switchYearly ? "UPGRADE_PORTAL_FAILED" : data.error ?? "CHECKOUT_FAILED");
+      if (!switchYearly) trackConversion("begin_checkout");
       location.href = target;
     } catch (cause) { const code = cause instanceof Error ? cause.message : "CHECKOUT_FAILED"; setError(checkoutErrors[code] ?? "Checkout is unavailable. Please try again or manage your plan from your account."); setBusy(false); onBusyChange?.(false); }
   };

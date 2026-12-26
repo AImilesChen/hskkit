@@ -47,6 +47,20 @@ export async function readAnalytics(env: AnalyticsEnv, days: ReportDays, now = n
   }) };
 }
 
+// Only aggregate during a refresh. These are all-channel UTC counts, never
+// attributed to Google or joined to individual browsing events.
+export async function readOutcomes(db: AnalyticsDb, start: string, end: string) {
+  const until = new Date(Date.parse(end + "T00:00:00Z") + 86400000).toISOString();
+  const counts = await db.prepare(`SELECT
+    (SELECT COUNT(*) FROM accounts WHERE created_at>=?1 AND created_at<?2) registrations,
+    (SELECT COUNT(*) FROM digital_product_orders WHERE stripe_livemode=1 AND status='paid'
+      AND amount_cents>0 AND paid_at>=?1 AND paid_at<?2) purchases,
+    (SELECT COUNT(*) FROM subscription_charges WHERE stripe_livemode=1 AND status IN ('paid','partially_refunded')
+      AND amount_cents>COALESCE(amount_refunded_cents,0) AND charged_at>=?1 AND charged_at<?2) charges`)
+    .bind(start + "T00:00:00.000Z", until).first<NonNullable<Report["outcomes"]>>();
+  return counts ?? undefined;
+}
+
 export async function syncAnalytics(env: AnalyticsEnv, days: ReportDays, now = new Date(), newAuthorization = false) {
   env = await resolveReportingCredentials(env);
   const configured = providers.filter(provider => providerConfigured(provider, env));
@@ -77,6 +91,7 @@ export async function syncAnalytics(env: AnalyticsEnv, days: ReportDays, now = n
       try {
         if (!accessToken) throw authError;
         const report = provider === "gsc" ? await collectSearchConsole(env.ADMIN_ANALYTICS_GSC_SITE!, accessToken, days, now) : await collectGa4(env.ADMIN_ANALYTICS_GA4_PROPERTY_ID!, accessToken, days, now);
+        if (provider === "ga4") report.outcomes = await readOutcomes(env.LEARNING_DB, report.start, report.end).catch(() => undefined);
         const payload = JSON.stringify(report);
         if (new TextEncoder().encode(payload).length > 64_000) throw new Error("INVALID_REPORT_DATA");
         await env.LEARNING_DB.prepare("INSERT INTO admin_analytics_snapshots(provider,days,payload_json,synced_at,attempted_at,last_error) VALUES(?,?,?,?,?,NULL) ON CONFLICT(provider,days) DO UPDATE SET payload_json=excluded.payload_json,synced_at=excluded.synced_at,attempted_at=excluded.attempted_at,last_error=NULL")

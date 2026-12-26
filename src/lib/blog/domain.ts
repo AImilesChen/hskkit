@@ -100,7 +100,7 @@ function inline(value: string) {
   let output = escapeHtml(value);
   output = output.replace(/`([^`]+)`/g, "<code>$1</code>");
   output = output.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_all, label: string, href: string) => {
-    const safe = safeHref(href.trim());
+    const safe = safeHref(href.trim().replace(/&amp;/g, "&"));
     return safe ? `<a href="${escapeHtml(safe)}"${safe.startsWith("http") ? ' rel="noopener noreferrer"' : ""}>${label}</a>` : label;
   });
   output = output.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

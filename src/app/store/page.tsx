@@ -6,7 +6,7 @@ import SiteFooter from "../site-footer";
 import StorePurchase from "./store-purchase";
 import StoreMobileStyle from "./store-mobile-style";
 import {publicCommerceConfig} from "@/lib/commercial/public-catalog";
-export const metadata:Metadata={title:"HSK 3.0 Vocabulary & Study Resources | HSKKit Store",description:"Shop complete HSK 3.0 Level 1–6 vocabulary PDFs, unified Advanced 7–9, Bundles and practical study or teacher resources through secure Stripe checkout.",alternates:{canonical:"/store"}};
+export const metadata:Metadata={title:"HSK 3.0 Vocabulary PDFs & Study Packs by Level | HSKKit",description:"Compare HSK 1–6 vocabulary PDFs, the combined HSK 7–9 list and study bundles. Check what each download includes before choosing a pack.",alternates:{canonical:"/store"}};
 export const dynamic="force-dynamic";
 const faqs=[
  ["What can I buy?","Choose a complete Level 1–6 vocabulary PDF, a Starter, Progression, unified Advanced 7–9 or Complete 1–9 Bundle, or one of seven complete learner, Bundle and teacher resources."],

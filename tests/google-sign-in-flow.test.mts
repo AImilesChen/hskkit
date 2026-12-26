@@ -50,6 +50,7 @@ const fixture = {
   identity: undefined as { connection?: string; account?: { status: string } } | undefined,
   identityFails: false,
   identityReads: 0,
+  isNew: false,
   configured: true,
   writes: [] as string[],
 };
@@ -63,7 +64,7 @@ const mocks: Record<string, string> = {
     export const SESSION_COOKIE='hskkit_session',GUEST_COOKIE='hskkit_guest',OAUTH_STATE_COOKIE='hskkit_oauth_state',OAUTH_VERIFIER_COOKIE='hskkit_oauth_verifier',OAUTH_RETURN_COOKIE='hskkit_oauth_return',OAUTH_SWITCH_COOKIE='hskkit_oauth_switch';
     export async function requestIdentity(){const f=globalThis.__hskSignInFixture;f.identityReads++;if(f.identityFails)throw Error('D1 unavailable');return f.identity;}`,
   '@/lib/account/storage': `
-    export async function upsertGoogleAccount(profile,timezone){globalThis.__hskSignInFixture.writes.push('account');return {userId:'test-user',timezone};}
+    export async function upsertGoogleAccount(profile,timezone){globalThis.__hskSignInFixture.writes.push('account');return {userId:'test-user',timezone,newlyCreated:globalThis.__hskSignInFixture.isNew};}
     export async function createAccountSession(){globalThis.__hskSignInFixture.writes.push('session');return {sessionToken:'test-session',expiresAt:'2026-12-07T00:00:00Z'};}
     export async function updateTimezone(){globalThis.__hskSignInFixture.writes.push('timezone');}
     export function validTimezone(value){return value==='Europe/London';}`,
@@ -80,7 +81,7 @@ const bundled = await build({
 });
 const handlers = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`) as { start(request: Request): Promise<Response>; callback(request: Request): Promise<Response> };
 function reset() {
-  fixture.jar.clear(); fixture.identity = undefined; fixture.identityFails = false;
+  fixture.jar.clear(); fixture.isNew = false; fixture.identity = undefined; fixture.identityFails = false;
   fixture.identityReads = 0; fixture.configured = true; fixture.writes.length = 0;
 }
 function location(response: Response) { assert.equal(response.status, 307); assert.equal(response.headers.get('cache-control'), 'no-store'); return new URL(response.headers.get('location')!); }
@@ -198,8 +199,10 @@ test('successful callbacks retain the original destination and session security,
     return Response.json({ sub: 'test-subject', name: 'Test learner', email_verified: true });
   };
   try {
-    for (const hasGuest of [false, true]) {
+    for (const hasGuest of [false, true]) for (const isNew of [false, true]) for (const hasAnalytics of [false, true]) {
       reset(); requests.length = 0;
+      fixture.isNew = isNew;
+      if (hasAnalytics) fixture.jar.set('_ga', 'fixture');
       for (const [name, value] of Object.entries({ state: 'expected', verifier: 'test-verifier', return: '/reading/article/a-market-morning?view=pinyin#vocabulary', switch: '1' })) fixture.jar.set(`hskkit_oauth_${name}`, value);
       if (hasGuest) fixture.jar.set('hskkit_guest', 'test-guest');
       const response = await handlers.callback(new Request('https://hskkit.test/api/v1/auth/google/callback?code=test-code&state=expected'));
@@ -208,6 +211,9 @@ test('successful callbacks retain the original destination and session security,
       assert.equal(url.searchParams.get('hskkit_signed_in'), hasGuest ? '1' : null);
       assert.deepEqual(fixture.writes, ['account', 'trial', 'session']);
       assert.equal(requests.length, 2);
+      const marker = response.headers.getSetCookie().find(cookie => cookie.startsWith('__Host-hskkit_registration='));
+      assert.equal(Boolean(marker), isNew && hasAnalytics);
+      if (marker) { assert.match(marker, /Max-Age=60/); assert.match(marker, /Secure/); assert.doesNotMatch(marker, /test-user|fixture/); }
       const session = response.headers.getSetCookie().find(cookie => cookie.startsWith('hskkit_session='))!;
       assert.match(session, /HttpOnly/); assert.match(session, /Secure/); assert.match(session, /SameSite=lax/i); assert.match(session, /Expires=/i);
       assert.ok(!response.headers.getSetCookie().some(cookie => cookie.startsWith('hskkit_guest=')));

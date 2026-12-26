@@ -12,6 +12,7 @@ export default function BlogActionLink({ action, articleSlug, hskLevel, compact 
 }) {
   return <Link
     href={action.href}
+    rel={action.href.startsWith("https://") ? "noopener noreferrer" : undefined}
     className={`${compact ? "blog-action-compact" : "blog-action"} ${action.emphasis === "primary" ? "blog-action-primary" : "blog-action-secondary"}`}
     onClick={() => trackEvent(AnalyticsEvents.blog_learning_action, {
       articleSlug: articleSlug.slice(0, 100),
