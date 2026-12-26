@@ -124,6 +124,8 @@ jobs:
       - name: Verify SEO routing, practice and sitemap coverage
         run: |
           python scripts/content/build-seo-index.py --check
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content/build-word-context.mts --check
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/word-study.test.mts tests/dictionary-word-detail-content.test.mts
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content/build-word-routing.mts
           git diff --exit-code -- src/lib/runtime src/lib/dictionary/word-prebuild-slugs.json
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/seo-index-repair.test.mts tests/sitemap-runtime-safety.test.mts tests/seo-build-gate.test.cjs

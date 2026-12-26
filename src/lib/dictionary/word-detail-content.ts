@@ -1,3 +1,4 @@
+import { studyContext, sentenceGrammar } from "./word-study.ts";
 import type { StudyWord } from "./catalog.ts";
 import { relatedWordsForWord } from "./catalog.ts";
 import { findPublicCatalogWordById, findPublicCatalogWordsContainingCharacter, publicCatalogReleaseId } from "../content/public-catalog-index.ts";
@@ -21,7 +22,8 @@ const uniqueExpressions = <T extends { hanzi: string }>(items: T[]) => {
 
 export function wordDetailContent(word: StudyWord) {
   const editorial = WORD_DETAIL_EDITORIAL[word.id];
-  const examples = uniqueExpressions([...word.examples, ...(editorial?.examples ?? [])]);
+  const study = studyContext(word);
+  const examples = uniqueExpressions([...word.examples, ...(editorial?.examples ?? []), ...(study?.example ? [study.example] : [])]);
   const collocations = uniqueExpressions([...word.collocations, ...(editorial?.collocations ?? [])]);
   const related = new Map<string, DetailWord & { relationship: string }>();
   for (const relation of editorial?.related ?? []) {
@@ -32,6 +34,15 @@ export function wordDetailContent(word: StudyWord) {
   }
   for (const relation of relatedWordsForWord(word)) {
     if (relation.word.id !== word.id && !related.has(relation.word.id)) related.set(relation.word.id, { ...relation.word, relationship: relation.relationship });
+  }
+  if (study) {
+    for (const row of [study.contrast, ...study.contextWords]) {
+      if (!row || related.has(row.id) || row.id === word.id) continue;
+      related.set(row.id, {
+        id: row.id, hanzi: row.hanzi, pinyin: row.pinyin, meaning: row.meaning, level: levelNumber(row.level_band),
+        relationship: row === study.contrast ? "Compare usage" : "In the first example",
+      });
+    }
   }
   const relatedWords = [...related.values()].slice(0, 4);
   const excluded = new Set([word.id, ...relatedWords.map(item => item.id)]);
@@ -56,7 +67,8 @@ export function wordDetailContent(word: StudyWord) {
       href: `/dictionary?mode=words&level=all&q=${encodeURIComponent(character.hanzi)}`,
     }] : [];
   });
-  const grammar = (editorial?.grammar ?? []).flatMap(link => {
+  const links = editorial?.grammar ?? (study ? sentenceGrammar(examples) : []);
+  const grammar = links.flatMap(link => {
     const lesson = GRAMMAR_CURRICULUM.find(item => item.slug === link.slug);
     // Every recommendation explains a specific example actually shown here.
     return lesson && examples.some(item => item.hanzi === link.sentence)
@@ -69,5 +81,10 @@ export function wordDetailContent(word: StudyWord) {
     || ([...word.hanzi].length > 1 && lesson.text.includes(word.hanzi)))
     .sort((a, b) => a.level - b.level).slice(0, 3)
     .map(lesson => ({ slug: lesson.slug, title: lesson.title, level: lesson.level }));
-  return { examples, collocations, related: relatedWords, containing, characters: allCharacters, grammar, readings, usage: editorial?.usage };
+  return {
+    examples, collocations, related: relatedWords, containing, characters: allCharacters, grammar, readings,
+    usage: editorial?.usage ?? study?.usage,
+    articles: study?.articles ?? [],
+    guides: study?.guides ?? [],
+  };
 }

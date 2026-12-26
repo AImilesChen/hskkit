@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ReadingWordLink } from "@/app/components/reading-word-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Step7ExerciseClient from "@/app/components/step7-exercise";
@@ -17,7 +18,7 @@ export default async function ReadingPage({ params }: Props) {
   if (!lesson) notFound();
   return <><SiteHeader/><main className="learn step7-page"><header><span className="eyebrow">Reading · HSK {lesson.levelBand}</span><h1>{lesson.title}</h1><p>{lesson.questionType.replace("-", " ")} · {lesson.difficulty}. Read for meaning, review the linked grammar, then complete the task.</p><nav aria-label="Learning navigation"><Link href="/reading">All reading</Link><Link href={`/grammar/${lesson.grammarSlug}`}>Grammar</Link><Link href="/listen">Listening</Link><Link href="/planner">Planner</Link></nav></header>
     <p className="step7-alert warning"><strong>Published collection:</strong> this is one approved passage for the HSK {lesson.levelBand} path, not a claim of exhaustive official syllabus coverage.</p>
-    <article className="card step7-reading"><p className="step7-chinese" lang="zh-CN">{lesson.text}</p><details><summary>Show translation</summary><p>{lesson.translation}</p></details><h2>Key vocabulary</h2><div className="step7-vocab">{lesson.vocabulary.map((word) => <div key={word.word}><strong lang="zh-CN">{word.word}</strong><span>{word.pinyin}</span><small>{word.meaning}</small></div>)}</div><Link className="step7-related" href={`/grammar/${lesson.grammarSlug}`}>Review the linked grammar →</Link></article>
+    <article className="card step7-reading"><p className="step7-chinese" lang="zh-CN">{lesson.text}</p><details><summary>Show translation</summary><p>{lesson.translation}</p></details><h2>Key vocabulary</h2><div className="step7-vocab">{lesson.vocabulary.map((word) => <div key={word.word}><strong lang="zh-CN"><ReadingWordLink word={word.word} pinyin={word.pinyin} /></strong><span>{word.pinyin}</span><small>{word.meaning}</small></div>)}</div><Link className="step7-related" href={`/grammar/${lesson.grammarSlug}`}>Review the linked grammar →</Link></article>
     <Step7ExerciseClient exercise={lesson.exercise} nextHref={`/reading/start?level=${lesson.level}&size=10`} nextLabel={`Start HSK ${lesson.level} reading session`}/>
   </main><SiteFooter/></>;
 }

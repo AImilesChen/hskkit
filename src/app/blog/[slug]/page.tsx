@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 /* eslint-disable @next/next/no-img-element */
+import { GuideWordLinks } from "@/app/components/guide-word-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StudyPage } from "@/app/components/study-shell";
@@ -72,6 +73,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ sl
           <div className="blog-reading-column">
             {!guideStep && <section className="blog-inline-actions" aria-labelledby="article-actions-heading"><div><p className="blog-eyebrow">Turn the guide into practice</p><h2 id="article-actions-heading">Use this article with your learning tools</h2></div><div className="blog-inline-action-grid">{actions.slice(0, 3).map((action) => <BlogActionLink key={action.id} action={action} articleSlug={post.slug} hskLevel={post.hskLevel} compact />)}</div></section>}
             <div className="blog-prose" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+            <GuideWordLinks section="guides" slug={post.slug} />
 
             {faqs.length > 0 && <section className="blog-faq" aria-labelledby="faq-heading"><p className="blog-eyebrow">Quick answers</p><h2 id="faq-heading">Frequently asked questions</h2>{faqs.map((faq) => <details key={faq.question}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</section>}
 

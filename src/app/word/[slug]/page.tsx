@@ -11,6 +11,7 @@ import TodayWordCompletion from "../../components/today-word-completion";
 import { WordScriptToggle } from "../../components/word-script-toggle";
 import { StudyPage } from "../../components/study-shell";
 import { wordDetailPrebuildParams } from "@/lib/dictionary/word-prebuild";
+import { wordSearchMetadata } from "@/lib/dictionary/word-study";
 import { wordDetailContent, type DetailWord } from "@/lib/dictionary/word-detail-content";
 import { getDictionaryLearningContext } from "@/lib/dictionary/p2-server";
 import { getPublishedWordBySlug, splitDictionaryMeanings } from "@/lib/dictionary/runtime-word";
@@ -55,6 +56,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const result = await getPublishedWordBySlug((await params).slug);
   if (result.status !== "published") return { title: "Word unavailable — HSKKit", robots: { index: false, follow: false } };
   const word = result.item;
+  if (word.id.startsWith("hsk2025.word.")) {
+    return {
+      ...wordSearchMetadata(word),
+      alternates: { canonical: `/word/${replacementId(word.slug) ?? word.slug}` },
+    };
+  }
+  // Retained URLs have a separate catalog and may have no approved example.
   const audioDescription = word.audioAsset
     ? "Hear the published synthesized pronunciation, review its meaning, and continue with focused practice."
     : "Review its meaning, use a browser voice preview, and continue with focused practice.";
@@ -79,9 +87,10 @@ export default async function WordPage({ params }: Props) {
   const content = wordDetailContent(word);
   const characters = content.characters;
   const definitions = splitDictionaryMeanings(word.meaning);
+  const hasUsage = Boolean(content.usage || content.collocations.length);
   const studySectionCount = Number(content.examples.length > 0)
     + Number(content.containing.length > 0)
-    + Number(content.collocations.length > 0)
+    + Number(hasUsage)
     + Number(content.grammar.length > 0)
     + Number(toneComparisons.length > 0);
   const todayContent = todayContentByAssetId(word.id);
@@ -127,7 +136,7 @@ export default async function WordPage({ params }: Props) {
       {studySectionCount >= 3 && <nav aria-label="On this page" className="dictionary-section-nav">
         {content.examples.length > 0 && <a href="#examples">Examples <span>{content.examples.length}</span></a>}
         {content.containing.length > 0 && <a href="#containing">Words with {word.hanzi}</a>}
-        {content.collocations.length > 0 && <a href="#collocations">Collocations</a>}
+        {hasUsage && <a href="#collocations">{content.collocations.length ? "Collocations" : "Usage"}</a>}
         {content.grammar.length > 0 && <a href="#grammar">Grammar</a>}
         {toneComparisons.length > 0 && <a href="#tone-comparison">Tone contrast</a>}
       </nav>}
@@ -154,8 +163,8 @@ export default async function WordPage({ params }: Props) {
         {characters.length > 4 && <p className="dictionary-section-footnote">Showing the first four characters. Open the character details above to explore the rest.</p>}
       </section>}
 
-      {(content.usage || content.collocations.length > 0) && <section id="collocations" className="dictionary-study-section" aria-labelledby="collocations-title">
-        <div className="dictionary-section-heading"><p className="dictionary-section-label">Put it to use</p><h2 id="collocations-title">Common combinations &amp; usage</h2></div>
+      {hasUsage && <section id="collocations" className="dictionary-study-section" aria-labelledby="collocations-title">
+        <div className="dictionary-section-heading"><p className="dictionary-section-label">Put it to use</p><h2 id="collocations-title">{content.collocations.length ? "Common combinations & usage" : <>How to use <span lang="zh-Hans">{word.hanzi}</span></>}</h2></div>
         <div className={`dictionary-usage-grid ${content.usage && content.collocations.length ? "dictionary-usage-grid-split" : ""}`}>
           {content.collocations.length > 0 && <ul className="dictionary-collocation-list">{content.collocations.map(item => <li key={item.hanzi}><p lang="zh-Hans" className="dictionary-learning-hanzi">{item.hanzi}</p><p><DictionaryPinyin text={item.pinyin} /></p><p>{item.meaning}</p></li>)}</ul>}
           {content.usage && <div className="dictionary-usage-note"><h3>{content.usage.title}</h3><p>{content.usage.explanation}</p></div>}
@@ -165,7 +174,7 @@ export default async function WordPage({ params }: Props) {
       {content.grammar.length > 0 && <section id="grammar" className="dictionary-study-section" aria-labelledby="grammar-title">
         <div className="dictionary-section-heading"><p className="dictionary-section-label">From word to sentence</p><h2 id="grammar-title">Related grammar</h2><p>Patterns used in the examples on this page.</p></div>
         <ul className="dictionary-grammar-list">{content.grammar.map(item => <li key={item.slug}>
-          <Link href={`/grammar/${item.slug}`}><span className="dictionary-linked-title">{item.title}<LevelLabel level={item.level} /></span><span className="dictionary-grammar-pattern">{item.pattern}</span><span className="dictionary-link-label">Open lesson →</span></Link>
+          <Link prefetch={false} href={`/grammar/${item.slug}`}><span className="dictionary-linked-title">{item.title}<LevelLabel level={item.level} /></span><span className="dictionary-grammar-pattern">{item.pattern}</span><span className="dictionary-link-label">Open lesson →</span></Link>
           <p lang="zh-Hans" className="dictionary-learning-hanzi">{item.sentence}</p><p>{item.reason}</p>
         </li>)}</ul>
       </section>}
@@ -176,9 +185,16 @@ export default async function WordPage({ params }: Props) {
         {toneComparisons.length > 2 && <details className="dictionary-extra-content"><summary>Show {toneComparisons.length - 2} more pronunciation comparisons</summary><WordRows words={toneComparisons.slice(2).map(item => ({ ...item, id: item.assetId }))} /></details>}
       </section>}
 
-      {content.readings.length > 0 && <section className="dictionary-study-section" aria-labelledby="readings-title">
+      {(content.readings.length > 0 || content.articles.length > 0) && <section className="dictionary-study-section" aria-labelledby="readings-title">
         <div className="dictionary-section-heading"><p className="dictionary-section-label">Read in context</p><h2 id="readings-title">Find this word in a passage</h2></div>
-        <ul className="dictionary-reading-list">{content.readings.map(item => <li key={item.slug}><Link href={`/reading/${item.slug}`}><span className="dictionary-linked-title">{item.title}<LevelLabel level={item.level} /></span><span>This passage contains {word.hanzi}. Open reading →</span></Link></li>)}</ul>
+        <ul className="dictionary-reading-list">{content.readings.map(item => <li key={item.slug}><Link href={`/reading/${item.slug}`}><span className="dictionary-linked-title">{item.title}<LevelLabel level={item.level} /></span><span>This passage contains {word.hanzi}. Open reading →</span></Link></li>)}
+          {content.articles.map(item => <li key={item.slug}><Link prefetch={false} href={`/reading/article/${item.slug}`}><span className="dictionary-linked-title">{item.title}<LevelLabel level={item.level} /></span><span>Read {word.hanzi} in context →</span></Link></li>)}
+        </ul>
+      </section>}
+
+      {content.guides.length > 0 && <section className="dictionary-study-section" aria-labelledby="guides-title">
+        <div className="dictionary-section-heading"><h2 id="guides-title">Related study guides</h2></div>
+        <ul className="dictionary-reading-list">{content.guides.map(item => <li key={item.slug}><Link prefetch={false} href={`/blog/${item.slug}`}><span className="dictionary-linked-title">{item.title}</span><span>Read guide →</span></Link></li>)}</ul>
       </section>}
 
       {meaningCheck && <Suspense fallback={null}><div className="dictionary-completion"><TodayWordCompletion assetId={word.id} meaningCheck={meaningCheck} /></div></Suspense>}
@@ -197,7 +213,7 @@ function LevelLabel({ level }: { level: number }) {
 }
 
 function WordRows({ words, showRelationship = false }: { words: Array<DetailWord & { relationship?: string }>; showRelationship?: boolean }) {
-  return <ul className="dictionary-word-rows">{words.map(item => <li key={item.id}><Link href={`/word/${encodeURIComponent(item.id)}`}>
+  return <ul className="dictionary-word-rows">{words.map(item => <li key={item.id}><Link prefetch={showRelationship ? false : undefined} href={`/word/${encodeURIComponent(item.id)}`}>
     <span lang="zh-Hans" className="dictionary-row-hanzi dictionary-learning-hanzi">{item.hanzi}</span>
     <span className="dictionary-row-definition"><DictionaryPinyin text={item.pinyin} /><span>{item.meaning}</span>{showRelationship && item.relationship && <small>{item.relationship}</small>}</span>
     <LevelLabel level={item.level} />

@@ -94,6 +94,11 @@ function flashcardScore(word: IndexedWord, seed: number) {
   return (Math.imul(sequence + seed, 1_103_515_245) + 12_345) & 0x7fffffff;
 }
 
+// One-based offsets from the generated study index refer only to the active release.
+export function publicWordAtOrdinal(n: number): CatalogSearchRow | undefined {
+  return words[n - 1];
+}
+
 export function findPublicCatalogWordById(assetId: string): CatalogSearchRow | null {
   return wordById.get(assetId) ?? legacyWordById.get(assetId) ?? null;
 }

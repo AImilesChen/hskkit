@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ReadingWordLink } from "@/app/components/reading-word-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/app/site-footer";
@@ -31,7 +32,7 @@ export default async function ReadingArticlePage({ params }: Props) {
     <details className={styles.summary}><summary><span>English summary</span><span className={styles.summaryAction}>Show / hide</span></summary><p>{article.englishSummary}</p></details>
     <section className={styles.vocabulary} id="key-vocabulary" aria-labelledby="vocabulary-heading">
       <div className={styles.sectionHeading}><span className={styles.sectionIcon}><HomeIcon name="book"/></span><div><span className={styles.eyebrow}>02 · Words in context</span><h2 id="vocabulary-heading">Key vocabulary</h2><p>Meet the words, then see how they work in the story.</p></div></div>
-      <dl className={styles.wordGrid}>{guide.words.map(item=><div key={item.word} className={styles.wordCard}><dt lang="zh-Hans">{item.word}</dt><dd><span className={styles.pinyin}>{item.pinyin}</span><span className={styles.meaning}>{item.meaning}</span><blockquote lang="zh-Hans">{item.example.quote}</blockquote><a href={`#${paragraphAnchor(item.example.paragraph)}`}>See in paragraph {item.example.paragraph+1} <span aria-hidden="true">↑</span></a></dd></div>)}</dl>
+      <dl className={styles.wordGrid}>{guide.words.map(item=><div key={item.word} className={styles.wordCard}><dt lang="zh-Hans"><ReadingWordLink word={item.word} pinyin={item.pinyin} /></dt><dd><span className={styles.pinyin}>{item.pinyin}</span><span className={styles.meaning}>{item.meaning}</span><blockquote lang="zh-Hans">{item.example.quote}</blockquote><a href={`#${paragraphAnchor(item.example.paragraph)}`}>See in paragraph {item.example.paragraph+1} <span aria-hidden="true">↑</span></a></dd></div>)}</dl>
     </section>
     <section className={styles.patterns} id="language-patterns" aria-labelledby="patterns-heading">
       <div className={styles.sectionHeading}><span className={styles.sectionIcon}><HomeIcon name="grammar"/></span><div><span className={styles.eyebrow}>03 · Notice the pattern</span><h2 id="patterns-heading">A little language to take with you.</h2><p>Use these sentences to understand how the ideas fit together.</p></div></div>

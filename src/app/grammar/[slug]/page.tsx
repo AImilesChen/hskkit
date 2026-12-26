@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GuideWordLinks } from "@/app/components/guide-word-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Step7ExerciseClient from "@/app/components/step7-exercise";
@@ -22,6 +23,7 @@ export default async function GrammarPage({ params }: Props) {
     <section className="grammar-lesson-body"><article className="card step7-lesson"><span className="eyebrow">Understand the pattern</span><h2>{lesson.pattern}</h2><div className="grammar-usage"><div><h3>When to use it</h3><p>{lesson.usage}</p></div><div><h3>Common confusion</h3><p>{lesson.pitfall}</p></div></div><h3>In context</h3><div className="step7-examples">{lesson.examples.map((example) => <div key={example.zh}><strong lang="zh-CN">{example.zh}</strong>{example.pinyin && <span>{example.pinyin}</span>}<p>{example.en}</p></div>)}</div>{lesson.readingSlug && <Link className="step7-related" href={`/reading/${lesson.readingSlug}`}>Read this pattern in a passage →</Link>}</article>
       <section className="grammar-practice" aria-label="Grammar practice"><div className="grammar-practice-intro"><span className="eyebrow">Apply and check</span><h2>Practice the pattern</h2><p>Answer both questions. Each answer saves separately; if you miss one, use Grammar mistakes to retry it.</p></div>{lesson.exercises.map((item, index) => <div key={item.id} className="grammar-question"><span className="eyebrow">Question {index + 1} of {lesson.exercises.length}</span><Step7ExerciseClient exercise={item} nextHref={index + 1 === lesson.exercises.length ? next ? `/grammar/${next.slug}` : "/grammar" : undefined} nextLabel={next ? "Continue to next pattern" : "Back to grammar lessons"}/></div>)}</section>
     </section>
+    <GuideWordLinks section="grammar" slug={lesson.slug} />
     <div className="grammar-lesson-footer"><Link className="btn secondary" href="/grammar">Browse all grammar</Link><Link className="btn secondary" href="/mistakes?skill=grammar">Correct grammar mistakes</Link>{next && <Link className="btn" href={`/grammar/${next.slug}`}>Next pattern</Link>}</div>
   </main><SiteFooter/></>;
 }
