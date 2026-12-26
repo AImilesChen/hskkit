@@ -20,3 +20,14 @@ test("sitemap cannot contain private, duplicate-canonical or noindex pages", () 
   audit.inspect("/login", "/sitemap-main.xml", true);
   assert.throws(() => audit.finish(), /Non-public/);
 });
+
+test("link audit requires the full manifest from this exact build, even after Worker compaction", () => {
+  const { buildRoutes } = require("../scripts/check-seo-links.cjs");
+  const routes = { "/character/学": {}, "/word/hsk2025.word.l1.0001.v1": {} };
+  const read = file => {
+    assert.equal(file, ".next/cache/public-word-prerender.json");
+    return JSON.stringify({ build: "current", manifest: { routes } });
+  };
+  assert.deepEqual(buildRoutes(read, "current"), routes);
+  assert.throws(() => buildRoutes(read, "previous"), /Stale full prerender/);
+});

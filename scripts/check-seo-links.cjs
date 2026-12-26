@@ -50,6 +50,14 @@ function createAudit(routes, dynamic) {
   return { inspect, html, finish, checked };
 }
 
+// The deploy build removes prebuilt word and character entries from the Worker
+// manifest. Check the complete immutable snapshot produced before compaction.
+function buildRoutes(read, build) {
+  const proof = JSON.parse(read(".next/cache/public-word-prerender.json"));
+  assert.equal(proof.build, build, "Stale full prerender manifest");
+  return proof.manifest.routes;
+}
+
 function run(root) {
   const read = file => fs.readFileSync(path.join(root, file), "utf8");
   const app = ".next/server/app";
@@ -70,7 +78,7 @@ function run(root) {
   for (const file of fs.readdirSync(path.join(root, "public"), {recursive:true})) {
     routes.add("/" + file.replaceAll("\\", "/"));
   }
-  const built = JSON.parse(read(".next/prerender-manifest.json")).routes;
+  const built = buildRoutes(read, build);
   for (const route of Object.keys(built)) routes.add(decodeURIComponent(route));
   const audit = createAudit(routes, dynamic);
   const listed = new Set();
@@ -124,5 +132,5 @@ function run(root) {
   console.log({ pages, sitemap: listed.size, internalLinks: audit.checked.size });
 }
 
-module.exports = { createAudit };
+module.exports = { createAudit, buildRoutes };
 if (require.main === module) run(process.cwd());
