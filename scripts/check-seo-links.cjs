@@ -69,23 +69,32 @@ function buildRoutes(read, build) {
   return proof.manifest.routes;
 }
 
+function sourceRoutes(root) {
+  const routes = new Set();
+  const dynamic = [];
+  for (const file of fs.readdirSync(path.join(root, "src/app"), { recursive: true })) {
+    const normalized = "/" + file.replaceAll("\\", "/");
+    // Paper practice is served by [form]/practice/route.ts, not page.tsx.
+    const suffix = /\/(?:page\.tsx|route\.ts)$/;
+    if (!suffix.test(normalized)) continue;
+    const route = normalized.replace(/\/\([^/]+\)/g, "").replace(suffix, "") || "/";
+    if (route.includes("[")) {
+      const pattern = route.split("/").map(segment => {
+        if (segment === "[form]" && /^\/(?:ap-chinese-practice-test|chinese-course-tests)\//.test(route)) return "[abc]";
+        if (/^\[[^/]+\]$/.test(segment)) return "[^/]+";
+        return segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }).join("/");
+      dynamic.push(new RegExp("^" + pattern + "$"));
+    } else routes.add(route);
+  }
+  return { routes, dynamic };
+}
+
 function run(root) {
   const read = file => fs.readFileSync(path.join(root, file), "utf8");
   const app = ".next/server/app";
   const build = read(".next/BUILD_ID").trim();
-  const routes = new Set();
-  const dynamic = [];
-  for (const file of fs.readdirSync(path.join(root, "src/app"), {recursive:true})) {
-    const normalized = "/" + file.replaceAll("\\", "/");
-    if (/\/route\.ts$/.test(normalized)) {
-      routes.add(normalized.replace(/\/route\.ts$/, ""));
-      continue;
-    }
-    if (!/\/page\.tsx$/.test(normalized)) continue;
-    const route = normalized.replace(/\/\([^/]+\)/g, "").replace(/\/page\.tsx$/, "") || "/";
-    if (route.includes("[")) dynamic.push(new RegExp("^" + route.replace(/\[[^/]+\]/g, "[^/]+") + "$"));
-    else routes.add(route);
-  }
+  const { routes, dynamic } = sourceRoutes(root);
   for (const file of fs.readdirSync(path.join(root, "public"), {recursive:true})) {
     routes.add("/" + file.replaceAll("\\", "/"));
   }
@@ -143,5 +152,5 @@ function run(root) {
   console.log({ pages, sitemap: listed.size, linksScanned: audit.links });
 }
 
-module.exports = { createAudit, buildRoutes };
+module.exports = { createAudit, buildRoutes, sourceRoutes };
 if (require.main === module) run(process.cwd());

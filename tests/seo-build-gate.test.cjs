@@ -48,3 +48,15 @@ test("bounded link deduplication releases prior documents without skipping late 
     assert.throws(() => audit.finish(), /Missing target/);
   `], {cwd: require("node:path").resolve(__dirname, "..")});
 });
+
+test("dynamic AP and course practice GET handlers only accept actual papers", () => {
+  const { sourceRoutes } = require("../scripts/check-seo-links.cjs");
+  const { routes, dynamic } = sourceRoutes(require("node:path").resolve(__dirname, ".."));
+  const audit = createAudit(routes, dynamic);
+  for (const base of ["/ap-chinese-practice-test", ...[1,2,3,4].map(n => "/chinese-course-tests/chinese-" + n)]) {
+    for (const form of ["a", "b", "c"]) audit.inspect(base + "/" + form + "/practice", base);
+  }
+  audit.finish();
+  audit.inspect("/ap-chinese-practice-test/missing/practice", "/");
+  assert.throws(() => audit.finish(), /Missing target/);
+});
