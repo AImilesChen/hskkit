@@ -168,6 +168,16 @@ test('the real build patch bypasses Next initialization after middleware and pre
   assert.deepEqual(count,{initialized:0,calls:0},'anonymous session also avoids Next initialization');
   assert.equal((await worker.fetch(request('',{'user-agent':'MJ12bot/1.4'}),env,{})).status,403);
   assert.equal(await (await worker.fetch(new Request('https://hskkit.test/word/xue-xi'),env,{})).text(),'unchanged public cache');
+  const practice = new Request('https://hskkit.test/word/xue-xi/practice');
+  const html = '<html><body>Original practice</body></html>';
+  const withAssets = { ...env, ASSETS: { fetch: async (key:string) => {
+    assert.equal(key,'http://assets.local/cdn-cgi/_next_cache/TestBuild0123456789ab/word/xue-xi/practice.cache');
+    return Response.json({type:'app',html,rsc:'original flight'});
+  } } };
+  assert.equal(await (await worker.fetch(practice,withAssets,{})).text(),html);
+  assert.equal((await worker.fetch(new Request('https://hskkit.test/word/not-a-published-word'),env,{})).status,404);
+  assert.equal((await worker.fetch(new Request('https://hskkit.test/start'),env,{})).headers.get('location'),'/login?returnTo=%2Fstart');
+  assert.equal((await worker.fetch(new Request(practice,{headers:{'user-agent':'MJ12bot/1.4'}}),withAssets,{})).status,403);
   assert.deepEqual(count,{initialized:0,calls:0});
   for(const r of [request('',{cookie:'hskkit_session=existing'}),request('&unknown=value'),new Request('https://hskkit.test/today'),new Request('https://hskkit.test/api/v1/account/session',{headers:{cookie:'hskkit_session=existing'}})]) {
     assert.equal(await (await worker.fetch(r,env,{})).text(),'original Next route');

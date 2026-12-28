@@ -35,53 +35,97 @@ type IndexedWord = CatalogSearchRow & {
 
 const packedWords = publicCatalog.words as PackedWord[];
 export const publicCatalogReleaseId = publicCatalog.releaseId;
-const words: IndexedWord[] = packedWords.map((packed) => ({
-  id: packed[0],
-  release_id: publicCatalog.releaseId,
-  standard_version: packed[1],
-  content_version: packed[2],
-  level_band: packed[3],
-  hanzi: packed[4],
-  traditional: packed[5],
-  pinyin: packed[6],
-  meaning: packed[7],
-  part_of_speech: packed[8],
-  search_hanzi: packed[9],
-  search_pinyin: packed[10],
-  search_english: packed[11],
-  sort_level: packed[3] === "7-9" ? 7 : Number(packed[3]),
-}));
-const wordById = new Map(words.map((word) => [word.id, word]));
-// Lookup only: retired IDs remain readable in saved learning records.
-// These rows are intentionally excluded from the live level list and search.
-const legacyWordById = new Map([...legacyHsk1.words, ...legacyHsk23.words, ...legacyHsk4.words, ...legacyHsk5.words].map((row) => [row[0], {
-  id: row[0], release_id: row[3] === "1" ? legacyHsk1.releaseId : row[3] === "4" ? legacyHsk4.releaseId : row[3] === "5" ? legacyHsk5.releaseId : legacyHsk23.releaseId, standard_version: row[1],
-  content_version: row[2], level_band: row[3], hanzi: row[4], traditional: row[5],
-  pinyin: row[6], meaning: row[7], part_of_speech: row[8],
-}] as const));
-const wordsByLevel = new Map<string, IndexedWord[]>();
-const wordsByCharacter = new Map<string, IndexedWord[]>();
-const suggestionCandidates = new Map<string, IndexedWord[]>();
-const wordsBySearchPinyin = new Map<string, IndexedWord[]>();
-const wordPositionWithinLevel = new Map<string, number>();
-
-function appendToIndex<Key, Value>(index: Map<Key, Value[]>, key: Key, value: Value) {
-  const existing = index.get(key);
-  if (existing) existing.push(value);
-  else index.set(key, [value]);
+// Ordered by one-based ordinal (checked by build-word-routing). Check the
+// complete ID including band and version before unpacking a single row.
+const decoded: IndexedWord[] = [];
+function wordAt(index: number): IndexedWord {
+  const packed = packedWords[index];
+  return decoded[index] ??= {
+    id: packed[0],
+    release_id: publicCatalog.releaseId,
+    standard_version: packed[1],
+    content_version: packed[2],
+    level_band: packed[3],
+    hanzi: packed[4],
+    traditional: packed[5],
+    pinyin: packed[6],
+    meaning: packed[7],
+    part_of_speech: packed[8],
+    search_hanzi: packed[9],
+    search_pinyin: packed[10],
+    search_english: packed[11],
+    sort_level: packed[3] === "7-9" ? 7 : Number(packed[3]),
+  };
 }
 
-for (const word of words) {
-  const levelWords = wordsByLevel.get(word.level_band);
-  wordPositionWithinLevel.set(word.id, levelWords?.length ?? 0);
-  appendToIndex(wordsByLevel, word.level_band, word);
-  appendToIndex(wordsBySearchPinyin, word.search_pinyin, word);
-  for (const character of new Set([...word.hanzi])) {
-    appendToIndex(wordsByCharacter, character, word);
+function activeWord(id: string) {
+  const match = /^hsk2025\.word\.l[1-7]\.(\d{4,5})\.v\d+$/.exec(id);
+  if (!match) return;
+  const index = Number(match[1]) - 1;
+  if (packedWords[index]?.[0] === id) return wordAt(index);
+}
+
+// Retired IDs are lookup-only and must never enter current study lists.
+let retired: Map<string, CatalogSearchRow> | undefined;
+function legacyWord(id: string) {
+  if (!id.startsWith("hsk3.word.")) return;
+  if (!retired) {
+    const index = new Map<string, CatalogSearchRow>();
+    for (const release of [legacyHsk1, legacyHsk23, legacyHsk4, legacyHsk5]) {
+      for (const row of release.words) {
+        index.set(row[0], {
+          id: row[0], release_id: release.releaseId, standard_version: row[1],
+          content_version: row[2], level_band: row[3], hanzi: row[4], traditional: row[5],
+          pinyin: row[6], meaning: row[7], part_of_speech: row[8],
+        });
+      }
+    }
+    retired = index;
   }
-  for (const first of new Set([word.search_pinyin[0], word.search_english[0]].filter(Boolean))) {
-    appendToIndex(suggestionCandidates, first, word);
+  return retired.get(id);
+}
+
+let all: IndexedWord[] | undefined;
+function allWords() {
+  return all ??= packedWords.map((_, i) => wordAt(i));
+}
+
+// Build each index once per isolate, only for operations that use it.
+function lazyIndex(keys: (word: IndexedWord) => Iterable<string>) {
+  let index: Map<string, IndexedWord[]> | undefined;
+  return (key: string) => {
+    if (!index) {
+      const groups = new Map<string, IndexedWord[]>();
+      for (const word of allWords()) {
+        for (const token of keys(word)) {
+          const group = groups.get(token);
+          if (group) group.push(word);
+          else groups.set(token, [word]);
+        }
+      }
+      index = groups;
+    }
+    return index.get(key) ?? [];
+  };
+}
+
+const wordsByCharacter = lazyIndex(word => new Set(word.hanzi));
+const wordsBySearchPinyin = lazyIndex(word => [word.search_pinyin]);
+const suggestionCandidates = lazyIndex(word => new Set([word.search_pinyin[0], word.search_english[0]].filter(Boolean)));
+const levels = new Map<string, IndexedWord[]>();
+const wordPositionWithinLevel = new Map<string, number>();
+function wordsByLevel(band: string) {
+  const existing = levels.get(band);
+  if (existing) return existing;
+  const group: IndexedWord[] = [];
+  for (let i = 0; i < packedWords.length; i++) {
+    if (packedWords[i][3] !== band) continue;
+    const word = wordAt(i);
+    wordPositionWithinLevel.set(word.id, group.length);
+    group.push(word);
   }
+  levels.set(band, group);
+  return group;
 }
 
 function hasPartOfSpeech(word: IndexedWord, requested?: string) {
@@ -96,20 +140,20 @@ function flashcardScore(word: IndexedWord, seed: number) {
 
 // One-based offsets from the generated study index refer only to the active release.
 export function publicWordAtOrdinal(n: number): CatalogSearchRow | undefined {
-  return words[n - 1];
+  return packedWords[n - 1] ? wordAt(n - 1) : undefined;
 }
 
 export function findPublicCatalogWordById(assetId: string): CatalogSearchRow | null {
-  return wordById.get(assetId) ?? legacyWordById.get(assetId) ?? null;
+  return activeWord(assetId) ?? legacyWord(assetId) ?? null;
 }
 
 export function findPublicCatalogWordsContainingCharacter(hanzi: string, limit = 36): CatalogSearchRow[] {
-  return (wordsByCharacter.get(hanzi) ?? []).slice(0, Math.max(0, limit));
+  return wordsByCharacter(hanzi).slice(0, Math.max(0, limit));
 }
 
 export function findPublicCatalogWordsByIds(assetIds: string[]): CatalogSearchRow[] {
   return [...new Set(assetIds)].flatMap((assetId) => {
-    const word = wordById.get(assetId) ?? legacyWordById.get(assetId);
+    const word = activeWord(assetId) ?? legacyWord(assetId);
     return word ? [word] : [];
   });
 }
@@ -117,7 +161,7 @@ export function findPublicCatalogWordsByIds(assetIds: string[]): CatalogSearchRo
 export function findNextPublicCatalogWordsForToday(level: number, excludedContentIds: ReadonlySet<string>, limit: number): CatalogSearchRow[] {
   const levelBand = level >= 7 ? "7-9" : String(level);
   const result: CatalogSearchRow[] = [];
-  for (const word of wordsByLevel.get(levelBand) ?? []) {
+  for (const word of wordsByLevel(levelBand)) {
     const contentId = `catalog:${word.id.replace(/\.v\d+$/, "")}`;
     if (excludedContentIds.has(contentId)) continue;
     result.push(word);
@@ -128,7 +172,7 @@ export function findNextPublicCatalogWordsForToday(level: number, excludedConten
 
 export function searchPublicCatalogWords(params: CatalogSearchParams, formalAudioIds: readonly string[] = []) {
   const levelBand = params.level === undefined ? undefined : params.level >= 7 ? "7-9" : String(params.level);
-  const source = levelBand ? wordsByLevel.get(levelBand) ?? [] : words;
+  const source = levelBand ? wordsByLevel(levelBand) : allWords();
   const needle = normalizeCatalogQuery(params.q);
   const formalAudioSet = params.audio === "formal" ? new Set(formalAudioIds) : null;
   let filtered = source.filter((word) => {
@@ -194,8 +238,8 @@ export function suggestPublicCatalogWords(input: {
   const first = needle[0];
   const isHanQuery = /\p{Script=Han}/u.test(first);
   if (!isHanQuery && !/[a-z0-9]/.test(first)) return [];
-  const prefixCandidates = isHanQuery ? wordsByCharacter.get(first) ?? [] : suggestionCandidates.get(first) ?? [];
-  const directCandidates = words.filter((word) =>
+  const prefixCandidates = isHanQuery ? wordsByCharacter(first) : suggestionCandidates(first);
+  const directCandidates = allWords().filter((word) =>
     word.search_hanzi.includes(needle)
     || word.search_pinyin.includes(needle)
     || word.search_english.includes(needle),
@@ -226,14 +270,14 @@ export function suggestPublicCatalogWords(input: {
 }
 
 export function findPublicCatalogWordLearningContext(assetId: string, purpose: "learning" | "practice" = "learning") {
-  const current = wordById.get(assetId);
+  const current = activeWord(assetId);
   if (!current) {
     // Only standalone practice can use retired content. Today, Saved and batch
     // mutations keep their original release and progress validation.
     if (purpose !== "practice") return null;
-    const retained = legacyWordById.get(assetId);
+    const retained = legacyWord(assetId);
     if (!retained) return null;
-    const pool = wordsByLevel.get(retained.level_band) ?? [];
+    const pool = wordsByLevel(retained.level_band);
     const candidates: IndexedWord[] = [];
     const start = Number(assetId.split(".")[3]);
     for (let i = 0; i < pool.length && candidates.length < 8; i++) {
@@ -244,12 +288,12 @@ export function findPublicCatalogWordLearningContext(assetId: string, purpose: "
     }
     return { current: retained, candidates, nextWord: null, toneComparisons: [] };
   }
-  const levelWords = wordsByLevel.get(current.level_band) ?? [];
+  const levelWords = wordsByLevel(current.level_band);
   const currentIndex = wordPositionWithinLevel.get(current.id) ?? -1;
   const candidates = Array.from({ length: Math.min(8, Math.max(0, levelWords.length - 1)) }, (_, offset) =>
     levelWords[(currentIndex + offset + 1) % levelWords.length],
   );
-  const toneComparisons = (wordsBySearchPinyin.get(current.search_pinyin) ?? [])
+  const toneComparisons = wordsBySearchPinyin(current.search_pinyin)
     .filter((word) => word.id !== current.id)
     .slice(0, 8);
   return { current, candidates, nextWord: candidates[0] ?? null, toneComparisons };

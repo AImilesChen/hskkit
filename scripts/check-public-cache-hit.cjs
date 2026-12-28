@@ -61,7 +61,8 @@ async function discard(response){if(response.body)await bounded('drain response 
    env={...env,NEXT_INC_CACHE_R2_BUCKET:new Proxy(original,{get(target,key){if(key==='get')return async(...args)=>{const item=await target.get(...args);return item?{json:async()=>({...await item.json(),revalidate:60}),uploaded:new Date(0)}:null;};const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}})};
  }
  `;
- const observedSource=src.replace(requestAnchor,requestAnchor+isrProbe+' console.error("local-probe: request received",new URL(request.url).pathname,Boolean(request.headers.get("cookie")));').replace(importAnchor,'console.error("local-probe: Next import starting"); '+importAnchor+' console.error("local-probe: Next import ready");').replace(contextAnchor,
+ const observedSource=src.replace('if (study) return study;', 'if (study) { study.headers.set("x-local-next-dispatched","0"); study.headers.set("x-local-study-document","1"); return study; }')
+  .replace(requestAnchor,requestAnchor+isrProbe+' console.error("local-probe: request received",new URL(request.url).pathname,Boolean(request.headers.get("cookie")));').replace(importAnchor,'console.error("local-probe: Next import starting"); '+importAnchor+' console.error("local-probe: Next import ready");').replace(contextAnchor,
   'if (/^\\/(word|character|vocabulary)\\//.test(new URL(request.url).pathname)) { const deny = () => { throw Error("Public immutable request touched R2"); }; env = { ...env, NEXT_INC_CACHE_R2_BUCKET: { get: deny, put: deny, head: deny, delete: deny, list: deny } }; } '+contextAnchor);
  const probe=path.join(root,'worker.cache-probe.js');fs.writeFileSync(probe,observedSource.replace('return reqOrResp;','reqOrResp.headers.set("x-local-next-dispatched","0"); return reqOrResp;').replace('if (documentResponse) return documentResponse;', 'if (documentResponse) { documentResponse.headers.set("x-local-next-dispatched","0"); return documentResponse; }').replace('if (anonymousResponse) return anonymousResponse;','if (anonymousResponse) { anonymousResponse.headers.set("x-local-next-dispatched","0"); return anonymousResponse; }').replace('if (missingWord) return missingWord;', 'if (missingWord) { missingWord.headers.set("x-local-next-dispatched","0"); return missingWord; }').replace('return handler(reqOrResp, env, ctx, request.signal);','console.error("local-probe: Next handler starting"); const result=await handler(reqOrResp, env, ctx, request.signal); console.error("local-probe: Next handler ready"); result.headers.set("x-local-next-dispatched","1"); return result;'));
  // Full coverage, byte integrity and the asset limit are checked separately by
@@ -162,6 +163,13 @@ async function discard(response){if(response.body)await bounded('drain response 
   const stale=await checkedFetch(worker,'http://localhost/levels');assert.equal(stale.status,200);assert.equal(stale.headers.get('x-opennext-cache'),'STALE');await discard(stale);
   for(const route of assetRoutes){
    const cache=JSON.parse(fs.readFileSync(path.join(cacheRoot,build,route.slice(1)+'.cache'),'utf8'));
+   if(route.endsWith('/practice')) {
+    const direct=await checkedFetch(worker,'http://localhost'+route);
+    assert.equal(direct.status,200,route);
+    assert.equal(direct.headers.get('x-local-study-document'),'1',route);
+    assert.equal(await direct.text(),cache.html,route+' original guest HTML');
+    checks.push({route,status:200,delivery:'existing-practice-asset',exactBuiltBytes:true});
+   }
    for(const flight of [false,true]){
     const r=await checkedFetch(worker,'http://localhost'+route+(flight?'?_rsc=fixture':'?source=local'),flight?{headers:{rsc:'1','next-router-prefetch':'1'}}:undefined);
     assert.equal(r.status,200,route);assert.equal(r.headers.get('x-local-next-dispatched'),'0',route);
@@ -182,7 +190,7 @@ async function discard(response){if(response.body)await bounded('drain response 
   for(const query of ['?x=1','?_rsc=fixture']){const r=await checkedFetch(worker,'http://localhost/chinese-course-tests'+query);assert.equal(r.status,200);await discard(r);}
   progress('RSC response');const flight=await checkedFetch(worker,'http://localhost/chinese-course-tests?_rsc=fixture',{headers:{rsc:'1','next-router-prefetch':'1'}});assert.equal(flight.status,200);assert.ok(flight.headers.get('content-type')?.includes('text/x-component'));await discard(flight);
   progress('missing word document bypasses Next');
-  for(const route of ['/word/hsk3.word.l7.9999.v1','/word/hsk3.word.l7.9999.v1/practice',
+  for(const route of ['/word/not-a-published-word','/word/hsk3.word.l7.9999.v1','/word/hsk3.word.l7.9999.v1/practice',
    '/word/hsk3.word.l5.9999.v1/practice','/word/hsk3.word.l1.9999.v1/practice']){
    const response=await checkedFetch(worker,'http://localhost'+route);
    assert.equal(response.status,404);assert.equal(response.headers.get('x-local-next-dispatched'),'0');

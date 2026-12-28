@@ -1,11 +1,8 @@
 import type { IncrementalCache } from '@opennextjs/aws/types/overrides.js';
-import policy from './public-word-asset-policy.json' with { type: 'json' };
 import characterSlugs from '../dictionary/character-prebuild-slugs.json' with { type: 'json' };
 import studyPages from './public-study-page-policy.json' with { type: 'json' };
-import { knownStructuredWordId } from './word-not-found.ts';
+import { knownStructuredWordId, bundledPracticeSlug } from './word-not-found.ts';
 
-const aliases = new Set(policy.aliases);
-const ranges: Record<string, number[][]> = policy.ranges;
 const characters = new Set(characterSlugs);
 const studies = new Set(studyPages);
 export function publicStudyAssetKey(key: string, cacheType = 'cache'): boolean {
@@ -30,13 +27,7 @@ export function publicWordAssetKey(key: string, cacheType = 'cache'): boolean {
   const route = /^\/?word\/([^/%?#]+)(\/practice)?$/.exec(key);
   if (!route) return false;
   const slug = route[1];
-  if (aliases.has(slug)) return true;
-  if (!route[2] && slug.startsWith('hsk3.word.') && knownStructuredWordId(slug)) return true;
-  const match = /^(.*)\.(\d+)(\.v\d+)$/.exec(slug);
-  if (!match) return false;
-  const number = Number(match[2]);
-  return (ranges[`${match[1]}${match[3]}:${match[2].length}`] ?? [])
-    .some(([first, last]) => number >= first && number <= last);
+  return bundledPracticeSlug(slug) || (!route[2] && slug.startsWith('hsk3.word.') && knownStructuredWordId(slug));
 }
 
 export function publicWordCache(assets: IncrementalCache, fallback: IncrementalCache): IncrementalCache {

@@ -254,5 +254,6 @@ test("completing a Today word schedules one later reading review and replays saf
   assert.equal(recalledLate.cards[0].dueAt, "2026-10-04T10:00:00.000Z");
   assert.equal(recalledLate.cards[0].intervalDays, 0);
   const route = await readFile(new URL("../src/app/api/v1/learning/route.ts", import.meta.url), "utf8");
-  assert.match(route, /state = addWordToReview\(state, \{ word: completedLearnContext\.current, observedAt: completedAt, dueAt:/);
+  assert.match(route, /\[completedLearnWord\] = await getDictionaryWordsByIds\(\[displayedWord\.assetId\]\)/);
+  assert.match(route, /state = addWordToReview\(state, \{ word: completedLearnWord, observedAt: completedAt, dueAt: new Date\(Date\.parse\(completedAt\) \+ 86_400_000\)/);
 });

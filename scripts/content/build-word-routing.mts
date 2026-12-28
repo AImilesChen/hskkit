@@ -8,7 +8,15 @@ import legacy5 from '../../src/lib/content/legacy-hsk5-words.json' with { type: 
 import { replacementId } from '../../src/lib/content/legacy-word-redirect.ts';
 import { getPublishedWordBySlug } from '../../src/lib/dictionary/runtime-word.ts';
 import { listPublishedWords } from '../../src/lib/dictionary/catalog.ts';
-import { findPublicCatalogWordLearningContext } from '../../src/lib/content/public-catalog-index.ts';
+import { findPublicCatalogWordById, findPublicCatalogWordLearningContext } from '../../src/lib/content/public-catalog-index.ts';
+
+// The runtime resolves active IDs by ordinal. Fail a release if the input
+// order, band layout or ID format ever invalidates that shortcut.
+for (const [i, row] of catalog.words.entries()) {
+  if (Number(row[0].split('.')[3]) !== i + 1 || findPublicCatalogWordById(row[0])?.id !== row[0]) {
+    throw new Error('Catalog ordinal lookup mismatch: ' + row[0]);
+  }
+}
 
 // Derive from the same lookup used by the page, including retained learning IDs.
 const candidates = new Set([

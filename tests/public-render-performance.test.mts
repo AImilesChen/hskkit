@@ -15,7 +15,7 @@ test("public learning pages use shared incremental rendering without changing cl
     "../src/app/topics/[slug]/practice/page.tsx",
   ]) {
     const source = read(path);
-    assert.match(source, /revalidate\s*=\s*86_400/);
+    assert.match(source, path.includes("/topics/") ? /revalidate\s*=\s*86_400/ : /revalidate\s*=\s*false/);
     assert.doesNotMatch(source, /force-dynamic/);
   }
   assert.match(read("../src/app/character/[hanzi]/page.tsx"), /generateStaticParams/);
@@ -35,7 +35,7 @@ test("catalog lookups avoid repeated whole-catalog scans and array copies", () =
 });
 
 test("OpenNext uses the existing R2 bucket for shared incremental cache", () => {
-  assert.match(read("../open-next.config.ts"), /incrementalCache:\s*r2IncrementalCache/);
+  assert.match(read("../open-next.config.ts"), /incrementalCache:\s*publicWordCache\(staticAssetsIncrementalCache,\s*withRegionalCache\(r2IncrementalCache,/);
   const wrangler = read("../wrangler.jsonc");
   assert.match(wrangler, /"binding":\s*"NEXT_INC_CACHE_R2_BUCKET"/);
   assert.match(wrangler, /"NEXT_INC_CACHE_R2_PREFIX":\s*"system\/opennext-cache"/);

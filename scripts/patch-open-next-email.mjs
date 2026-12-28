@@ -62,6 +62,21 @@ if (!wordSource.includes(wordMarker)) {
   await writeFile(workerPath, prelude + wordSource.replace(anchor, `const missingWord = missingWordResponse(request, wordNotFoundHtml);\n            if (missingWord) return missingWord;\n            ${anchor}`));
 }
 
+const studyMarker = "/* hskkit-anonymous-study-documents */";
+const studySource = await readFile(workerPath, "utf8");
+if (!studySource.includes(studyMarker)) {
+  const anchor = "const reqOrResp = await middlewareHandler(request, env, ctx);";
+  if (!studySource.includes(anchor)) throw new Error("Missing pre-middleware study document insertion point");
+  const build = (await readFile(new URL("../.next/BUILD_ID", import.meta.url), "utf8")).trim();
+  const prelude = `${studyMarker}\nimport { anonymousStudyDocument } from "../src/lib/runtime/anonymous-study-document.ts";\n`;
+  const shortcut = `if (url.pathname.startsWith("/word/") || url.pathname === "/start" || url.pathname === "/dashboard") {
+                const study = await anonymousStudyDocument(request, url, env.ASSETS, ${JSON.stringify(build)}, wordNotFoundHtml);
+                if (study) return study;
+            }
+            `;
+  await writeFile(workerPath, prelude + studySource.replace(anchor, shortcut + anchor));
+}
+
 // Run after the existing middleware and before importing the full Next handler.
 // Cookie-bearing requests, special query forms and failures keep that handler.
 const googleStartMarker = "/* hskkit-stateless-google-start-runtime */";
